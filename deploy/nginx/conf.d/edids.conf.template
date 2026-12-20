@@ -1,0 +1,77 @@
+# ${DOMAIN} is filled in by the nginx image's envsubst at start-up.
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    location /.well-known/acme-challenge/ { root /var/www/certbot; }
+    location / { return 301 https://$host$request_uri; }
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    ssl_certificate     /etc/letsencrypt/live/${DOMAIN}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    add_header Referrer-Policy no-referrer always;
+    add_header Content-Security-Policy "default-src 'none'; frame-ancestors 'none'" always;
+
+    limit_conn conn 30;
+
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header X-Request-Id $request_id;
+    proxy_connect_timeout 5s;
+    proxy_read_timeout 30s;
+
+    location /api/v1/auth/otp/ {
+        limit_req zone=otp burst=3 nodelay;
+        proxy_pass http://backend;
+    }
+
+    location /api/v1/auth/login {
+        limit_req zone=login burst=5 nodelay;
+        proxy_pass http://backend;
+    }
+
+    location /api/v1/webhooks/ {
+        proxy_pass http://backend;
+    }
+
+    location /api/ {
+        limit_req zone=api burst=40 nodelay;
+        proxy_pass http://backend;
+    }
+
+    location = /actuator/health/liveness  { proxy_pass http://backend; }
+    location = /actuator/health/readiness { proxy_pass http://backend; }
+    # metrics and everything else under /actuator stay internal
+    location /actuator/ { return 404; }
+
+    location /swagger-ui/ { proxy_pass http://backend; }
+    location /v3/api-docs { proxy_pass http://backend; }
+
+    # Grafana (only when the monitoring profile is running)
+    location /grafana/ {
+        resolver 127.0.0.11 valid=30s;
+        set $grafana http://grafana:3000;
+        proxy_set_header Host $host;
+        proxy_pass $grafana;
+    }
+
+    location / { return 404; }
+}

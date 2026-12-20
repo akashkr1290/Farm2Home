@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: edids
+    folder: EDIDS
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

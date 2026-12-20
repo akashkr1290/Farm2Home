@@ -1,0 +1,23 @@
+groups:
+  - name: edids
+    rules:
+      - alert: BackendDown
+        expr: up{job="edids-backend"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "Backend is not responding" }
+      - alert: HighErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
+        for: 5m
+        labels: { severity: warning }
+        annotations: { summary: "More than 5% of API calls fail" }
+      - alert: SlowOrderPlacement
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri="/api/v1/customer/orders",method="POST"}[10m])) by (le)) > 1.5
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "Order placement p95 above 1.5 s (NFR-002)" }
+      - alert: DbPoolExhausted
+        expr: hikaricp_connections_pending > 5
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "Requests are waiting for database connections" }

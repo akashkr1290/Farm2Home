@@ -1,0 +1,15 @@
+# build
+backend/target/
+**/build/
+.dart_tool/
+# secrets and local data
+.env
+deploy/secrets/*
+!deploy/secrets/.gitkeep
+backups/
+deploy/certbot/
+# IDE
+.idea/
+*.iml
+.vscode/
+.DS_Store

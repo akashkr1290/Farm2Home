@@ -1,0 +1,95 @@
+spring:
+  application:
+    name: edids-backend
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/edids?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&connectionTimeZone=UTC}
+    username: ${DB_USER:edids}
+    password: ${DB_PASSWORD:edids}
+    hikari:
+      maximum-pool-size: ${DB_POOL_SIZE:15}
+      minimum-idle: 2
+      connection-timeout: 10000
+      # READ COMMITTED + row locks for order placement (SRS 10.4); 5 s lock wait
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 5, time_zone = '+00:00'
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+    time-zone: UTC
+  threads:
+    virtual:
+      enabled: true
+  mvc:
+    problemdetails:
+      enabled: false
+  task:
+    scheduling:
+      pool:
+        size: 2
+
+server:
+  port: 8080
+  shutdown: graceful
+  forward-headers-strategy: framework
+  compression:
+    enabled: true
+    mime-types: application/json,text/csv,text/plain
+    min-response-size: 1024
+  tomcat:
+    max-http-form-post-size: 1MB
+    max-swallow-size: 2MB
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  metrics:
+    tags:
+      application: edids-backend
+
+springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
+  swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
+
+edids:
+  business-zone: Asia/Kolkata
+  jwt:
+    secret: ${JWT_SECRET:}
+    access-ttl-minutes: 30
+    customer-refresh-days: 30
+    staff-refresh-days: 7
+  sms:
+    provider: ${SMS_PROVIDER:log}
+    msg91:
+      auth-key: ${MSG91_AUTH_KEY:}
+      otp-template-id: ${MSG91_OTP_TEMPLATE_ID:}
+      alert-template-id: ${MSG91_ALERT_TEMPLATE_ID:}
+  fcm:
+    project-id: ${FCM_PROJECT_ID:}
+    credentials-file: ${FCM_CREDENTIALS_FILE:}
+  razorpay:
+    key-id: ${RAZORPAY_KEY_ID:}
+    key-secret: ${RAZORPAY_KEY_SECRET:}
+    webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+  bootstrap:
+    owner-mobile: ${OWNER_MOBILE:}
+    owner-password: ${OWNER_PASSWORD:}
+    owner-name: ${OWNER_NAME:Farm Owner}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %5p [%X{traceId:-}] %logger{36} - %m%n"
+  level:
+    root: INFO
