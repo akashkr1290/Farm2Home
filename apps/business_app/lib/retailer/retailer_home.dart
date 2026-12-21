@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../common/logout_tile.dart';
 import 'orders_screen.dart';
 import 'receive_screen.dart';
+import 'shop_screen.dart';
 import 'stock_screen.dart';
 
 /// Retailer home: Orders, My stock, Receive stock, More. Shows only this shop's data.
@@ -42,7 +43,10 @@ class _RetailerHomeState extends State<RetailerHome> {
 }
 
 /// Screens listed under More for retailers.
-final List<(IconData, String, WidgetBuilder)> retailerMenu = [];
+final List<(IconData, String, WidgetBuilder)> retailerMenu = [
+  (Icons.storefront, 'rt.myShop', (_) => const MyShopScreen()),
+  (Icons.bar_chart, 'rep.title', (_) => const RetailerReportsScreen()),
+];
 
 class RetailerMoreScreen extends StatelessWidget {
   const RetailerMoreScreen({super.key});
