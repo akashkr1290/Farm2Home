@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/logout_tile.dart';
+import 'admin_screens.dart';
 import 'dashboard_screen.dart';
 import 'dispatch_screen.dart';
 import 'orders_screen.dart';
@@ -58,6 +59,10 @@ final List<MenuEntry> ownerMenu = [
   MenuEntry(Icons.local_shipping_outlined, 'disp.title', (_) => const DispatchesScreen()),
   MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen()),
   MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
+  MenuEntry(Icons.payments_outlined, 'payments.title', (_) => const PaymentsScreen(), ownerOnly: true),
+  MenuEntry(Icons.bar_chart, 'rep.title', (_) => const OwnerReportsScreen(), ownerOnly: true),
+  MenuEntry(Icons.people_outline, 'cust.title', (_) => const CustomersScreen(), ownerOnly: true),
+  MenuEntry(Icons.settings_outlined, 'set.title', (_) => const SettingsScreen(), ownerOnly: true),
 ];
 
 class OwnerMoreScreen extends StatelessWidget {
