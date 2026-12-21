@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../common/logout_tile.dart';
 import 'dashboard_screen.dart';
 import 'products_screen.dart';
+import 'retailers_screen.dart';
 import 'stock_screen.dart';
 
 /// Farm owner / staff home: Dashboard, Orders, Stock, More.
@@ -51,7 +52,10 @@ class MenuEntry {
 }
 
 /// Screens listed under More. Features add their entries here.
-final List<MenuEntry> ownerMenu = [MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen())];
+final List<MenuEntry> ownerMenu = [
+  MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen()),
+  MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
+];
 
 class OwnerMoreScreen extends StatelessWidget {
   const OwnerMoreScreen({super.key});
