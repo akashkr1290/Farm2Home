@@ -4,6 +4,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import 'orders_screen.dart';
 
 /// Review the cart with fresh stock and prices, choose payment, place the order (FR-026..FR-030).
 class CheckoutScreen extends StatefulWidget {
@@ -62,7 +63,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       st.clearCart();
       if (!mounted) return;
       await onOrderPlaced(context, order);
-      if (mounted) Navigator.pop(context, true);
+      if (!mounted) return;
+      // replace checkout with live tracking; `true` tells the shop screen to refresh stock
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id)),
+        result: true,
+      );
     } on ApiException catch (e) {
       if (!mounted) return;
       showError(context, e);

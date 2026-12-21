@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import 'orders_screen.dart';
 import 'shop_screen.dart';
 
 /// Bottom navigation: Eggs, My orders, Account.
@@ -14,6 +15,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  final _orders = GlobalKey<OrdersScreenState>();
   @override
   void initState() {
     super.initState();
@@ -22,18 +24,17 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      const ShopScreen(),
-      EmptyView(text: context.tr('tab.orders')),
-      EmptyView(text: context.tr('tab.account')),
-    ];
+    final pages = [const ShopScreen(), OrdersScreen(key: _orders), EmptyView(text: context.tr('tab.account'))];
     return Scaffold(
       body: SafeArea(
         child: IndexedStack(index: _tab, children: pages),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
+        onDestinationSelected: (i) {
+          if (i == 1) _orders.currentState?.reload();
+          setState(() => _tab = i);
+        },
         destinations: [
           NavigationDestination(icon: const Icon(Icons.egg_outlined), label: context.tr('tab.shop')),
           NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), label: context.tr('tab.orders')),

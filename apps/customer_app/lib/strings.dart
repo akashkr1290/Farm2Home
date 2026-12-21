@@ -1,5 +1,15 @@
 /// Customer App text (shared text is in edids_core).
 const Map<String, String> customerEn = {
+  'orders.none': 'You have not ordered yet.',
+  'orders.detail': 'Order details',
+  'orders.cancel': 'Cancel order',
+  'orders.cancelWhy': 'Why do you want to cancel?',
+  'orders.cancelled': 'Order cancelled',
+  'orders.code': 'Delivery code',
+  'orders.codeHint': 'Tell this code to the shop when you get your eggs',
+  'orders.history': 'Order history',
+  'orders.failedInfo': 'The shop could not deliver. They will try again or contact you.',
+  'orders.track': 'Track order',
   'cart.add': 'Add',
   'cart.view': 'View cart ({n})',
   'cart.title': 'Your order',
@@ -60,6 +70,16 @@ const Map<String, String> customerEn = {
 };
 
 const Map<String, String> customerHi = {
+  'orders.none': 'आपने अभी तक कोई ऑर्डर नहीं किया।',
+  'orders.detail': 'ऑर्डर का विवरण',
+  'orders.cancel': 'ऑर्डर रद्द करें',
+  'orders.cancelWhy': 'ऑर्डर क्यों रद्द करना है?',
+  'orders.cancelled': 'ऑर्डर रद्द हो गया',
+  'orders.code': 'डिलीवरी कोड',
+  'orders.codeHint': 'अंडे मिलने पर यह कोड दुकान वाले को बताएँ',
+  'orders.history': 'ऑर्डर का इतिहास',
+  'orders.failedInfo': 'दुकान डिलीवरी नहीं कर पाई। वे फिर कोशिश करेंगे या आपसे बात करेंगे।',
+  'orders.track': 'ऑर्डर देखें',
   'cart.add': 'जोड़ें',
   'cart.view': 'कार्ट देखें ({n})',
   'cart.title': 'आपका ऑर्डर',
