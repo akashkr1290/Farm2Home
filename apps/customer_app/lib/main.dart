@@ -8,12 +8,14 @@ import 'strings.dart';
 Future<void> main() async {
   final services = await AppServices.init();
   services.locale.addStrings(en: customerEn, hi: customerHi);
-  runApp(EdidsApp(
-    services: services,
-    titleKey: 'app.customer',
-    theme: edidsTheme(const Color(0xFFF2A007)),
-    home: const AuthGate(),
-  ));
+  runApp(
+    EdidsApp(
+      services: services,
+      titleKey: 'app.customer',
+      theme: edidsTheme(const Color(0xFFF2A007)),
+      home: const AuthGate(),
+    ),
+  );
 }
 
 /// Shows login until a customer session exists, and goes back to login on logout or expiry.
@@ -25,8 +27,7 @@ class AuthGate extends StatelessWidget {
     final sessions = context.sessions;
     return ListenableBuilder(
       listenable: sessions,
-      builder: (context, _) =>
-          sessions.current?.isCustomer == true ? const HomeShell() : const LoginScreen(),
+      builder: (context, _) => sessions.current?.isCustomer == true ? const HomeShell() : const LoginScreen(),
     );
   }
 }
