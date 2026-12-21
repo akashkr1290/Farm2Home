@@ -1,5 +1,10 @@
 /// Business App text (shared text is in edids_core).
 const Map<String, String> businessEn = {
+  'rt.noStock': 'No eggs in your shop. Stock sent by the farm appears here after you receive it.',
+  'rt.byBatch': 'By batch (oldest expiry first)',
+  'rt.wastage': 'Record broken / spoiled eggs',
+  'rt.wastageHint': 'e.g. broken while handling',
+  'rt.wastageTap': 'Tap a batch to record broken or spoiled eggs.',
   'rt.stock': 'My stock',
   'rt.receive': 'Receive stock',
   'rt.toReceive': 'To receive',
@@ -218,6 +223,11 @@ const Map<String, String> businessEn = {
 };
 
 const Map<String, String> businessHi = {
+  'rt.noStock': 'आपकी दुकान में अंडे नहीं हैं। फ़ार्म से आया स्टॉक लेने के बाद यहाँ दिखेगा।',
+  'rt.byBatch': 'बैच के हिसाब से (पहले खराब होने वाले ऊपर)',
+  'rt.wastage': 'टूटे / खराब अंडे लिखें',
+  'rt.wastageHint': 'जैसे उठाते समय टूटे',
+  'rt.wastageTap': 'टूटे या खराब अंडे लिखने के लिए बैच पर दबाएँ।',
   'rt.stock': 'मेरा स्टॉक',
   'rt.receive': 'स्टॉक लें',
   'rt.toReceive': 'लेना बाकी',

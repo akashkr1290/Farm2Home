@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/logout_tile.dart';
 import 'receive_screen.dart';
+import 'stock_screen.dart';
 
 /// Retailer home: Orders, My stock, Receive stock, More. Shows only this shop's data.
 class RetailerHome extends StatefulWidget {
@@ -19,7 +20,7 @@ class _RetailerHomeState extends State<RetailerHome> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       EmptyView(text: context.tr('owner.tab.orders')),
-      EmptyView(text: context.tr('rt.stock')),
+      const RetailerStockScreen(),
       const ReceiveScreen(),
       const RetailerMoreScreen(),
     ];
