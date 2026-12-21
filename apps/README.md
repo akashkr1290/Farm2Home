@@ -16,6 +16,10 @@ There are no web dashboards: owner and retailers work from the phone (SRS v1.1).
 - No state-management or HTTP framework packages: plain `ChangeNotifier` and `package:http`.
 - Release builds use R8 shrinking and `--split-per-abi`, so each phone downloads only its own CPU build.
 
+## Requirements
+
+Flutter 3.47 or newer (uses the `material_ui` package).
+
 ## Build
 
 See `make apps-help` in the repository root, or:

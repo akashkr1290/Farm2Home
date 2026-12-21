@@ -34,16 +34,16 @@ class Product {
   String localName(bool hindi) => hindi && (nameHi?.isNotEmpty ?? false) ? nameHi! : name;
 
   factory Product.fromJson(Map<String, dynamic> j) => Product(
-        id: asInt(j['id']),
-        name: j['name'] as String,
-        nameHi: asStr(j['nameHi']),
-        description: asStr(j['description']),
-        saleUnit: j['saleUnit'] as String,
-        unitSize: asInt(j['unitSize']),
-        currentPrice: asDouble(j['currentPrice']),
-        imageUrl: asStr(j['imageUrl']),
-        lowStockThreshold: asInt(j['lowStockThreshold']),
-        nearExpiryDays: asInt(j['nearExpiryDays']),
-        status: asStr(j['status']) ?? 'ACTIVE',
-      );
+    id: asInt(j['id']),
+    name: j['name'] as String,
+    nameHi: asStr(j['nameHi']),
+    description: asStr(j['description']),
+    saleUnit: j['saleUnit'] as String,
+    unitSize: asInt(j['unitSize']),
+    currentPrice: asDouble(j['currentPrice']),
+    imageUrl: asStr(j['imageUrl']),
+    lowStockThreshold: asInt(j['lowStockThreshold']),
+    nearExpiryDays: asInt(j['nearExpiryDays']),
+    status: asStr(j['status']) ?? 'ACTIVE',
+  );
 }

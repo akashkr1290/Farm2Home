@@ -27,8 +27,8 @@ class Fetched<T> {
 /// - [getCached] keeps the last good answer for offline viewing
 class ApiClient {
   ApiClient(this.sessions, this.cache, {http.Client? client, String? baseUrl})
-      : _http = client ?? _defaultClient(),
-        _base = baseUrl ?? AppConfig.apiBase;
+    : _http = client ?? _defaultClient(),
+      _base = baseUrl ?? AppConfig.apiBase;
 
   final SessionStore sessions;
   final OfflineCache cache;
@@ -76,8 +76,14 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> _send(String method, String path,
-      {Object? body, Map<String, Object?>? query, Map<String, String>? headers, bool retried = false}) async {
+  Future<dynamic> _send(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, Object?>? query,
+    Map<String, String>? headers,
+    bool retried = false,
+  }) async {
     final s = sessions.current;
     if (s != null && s.expiringSoon && !path.startsWith('/auth/')) await _refresh();
 
@@ -147,14 +153,17 @@ class ApiClient {
 
   /// Returns true when this is a new account (ask for the name).
   Future<bool> verifyOtp(String mobile, String role, String otp, {String? fullName}) async {
-    final t = await post('/auth/otp/verify',
-        body: {'mobile': mobile, 'role': role, 'otp': otp, 'fullName': ?fullName}) as Map<String, dynamic>;
+    final t = await post(
+      '/auth/otp/verify',
+      body: {'mobile': mobile, 'role': role, 'otp': otp, 'fullName': ?fullName},
+    ) as Map<String, dynamic>;
     await sessions.save(Session.fromTokens(t));
     return t['newUser'] == true;
   }
 
   Future<void> passwordLogin(String mobile, String role, String password) async {
-    final t = await post('/auth/login', body: {'mobile': mobile, 'role': role, 'password': password}) as Map<String, dynamic>;
+    final t =
+        await post('/auth/login', body: {'mobile': mobile, 'role': role, 'password': password}) as Map<String, dynamic>;
     await sessions.save(Session.fromTokens(t));
   }
 

@@ -14,11 +14,11 @@ class ApiException implements Exception {
   factory ApiException.network() => ApiException(0, 'NETWORK', 'No internet connection');
 
   factory ApiException.fromBody(int status, Map<String, dynamic>? body) => ApiException(
-        status,
-        (body?['code'] ?? 'HTTP_$status').toString(),
-        (body?['message'] ?? 'Something went wrong').toString(),
-        details: (body?['details'] as List?) ?? const [],
-      );
+    status,
+    (body?['code'] ?? 'HTTP_$status').toString(),
+    (body?['message'] ?? 'Something went wrong').toString(),
+    details: (body?['details'] as List?) ?? const [],
+  );
 
   /// First field error, or the general message.
   String get displayMessage {

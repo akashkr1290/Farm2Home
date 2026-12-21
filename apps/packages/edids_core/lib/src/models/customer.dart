@@ -29,37 +29,42 @@ class Address {
   final bool isDefault;
   final bool serviceable;
 
-  String get oneLine => [addressLine1, addressLine2, landmark, locality, city, pincode]
-      .where((s) => s != null && s.isNotEmpty)
-      .join(', ');
+  String get oneLine => [
+    addressLine1,
+    addressLine2,
+    landmark,
+    locality,
+    city,
+    pincode,
+  ].where((s) => s != null && s.isNotEmpty).join(', ');
 
   factory Address.fromJson(Map<String, dynamic> j) => Address(
-        id: asIntOrNull(j['id']),
-        label: asStr(j['label']),
-        addressLine1: j['addressLine1'] as String,
-        addressLine2: asStr(j['addressLine2']),
-        landmark: asStr(j['landmark']),
-        locality: asStr(j['locality']),
-        city: j['city'] as String,
-        pincode: j['pincode'] as String,
-        latitude: asDouble(j['latitude']),
-        longitude: asDouble(j['longitude']),
-        isDefault: asBool(j['isDefault']),
-        serviceable: asBool(j['serviceable']),
-      );
+    id: asIntOrNull(j['id']),
+    label: asStr(j['label']),
+    addressLine1: j['addressLine1'] as String,
+    addressLine2: asStr(j['addressLine2']),
+    landmark: asStr(j['landmark']),
+    locality: asStr(j['locality']),
+    city: j['city'] as String,
+    pincode: j['pincode'] as String,
+    latitude: asDouble(j['latitude']),
+    longitude: asDouble(j['longitude']),
+    isDefault: asBool(j['isDefault']),
+    serviceable: asBool(j['serviceable']),
+  );
 
   Map<String, dynamic> toJson() => {
-        'label': label,
-        'addressLine1': addressLine1,
-        'addressLine2': addressLine2,
-        'landmark': landmark,
-        'locality': locality,
-        'city': city,
-        'pincode': pincode,
-        'latitude': latitude,
-        'longitude': longitude,
-        'isDefault': isDefault,
-      };
+    'label': label,
+    'addressLine1': addressLine1,
+    'addressLine2': addressLine2,
+    'landmark': landmark,
+    'locality': locality,
+    'city': city,
+    'pincode': pincode,
+    'latitude': latitude,
+    'longitude': longitude,
+    'isDefault': isDefault,
+  };
 }
 
 class ProductAvailability {
@@ -91,17 +96,17 @@ class ProductAvailability {
   String localName(bool hindi) => hindi && (nameHi?.isNotEmpty ?? false) ? nameHi! : name;
 
   factory ProductAvailability.fromJson(Map<String, dynamic> j) => ProductAvailability(
-        productId: asInt(j['productId']),
-        name: j['name'] as String,
-        nameHi: asStr(j['nameHi']),
-        saleUnit: j['saleUnit'] as String,
-        unitSize: asInt(j['unitSize']),
-        price: asDouble(j['price']),
-        imageUrl: asStr(j['imageUrl']),
-        availableUnits: asInt(j['availableUnits']),
-        collectionDate: asDate(j['collectionDate']),
-        bestBeforeDate: asDate(j['bestBeforeDate']),
-      );
+    productId: asInt(j['productId']),
+    name: j['name'] as String,
+    nameHi: asStr(j['nameHi']),
+    saleUnit: j['saleUnit'] as String,
+    unitSize: asInt(j['unitSize']),
+    price: asDouble(j['price']),
+    imageUrl: asStr(j['imageUrl']),
+    availableUnits: asInt(j['availableUnits']),
+    collectionDate: asDate(j['collectionDate']),
+    bestBeforeDate: asDate(j['bestBeforeDate']),
+  );
 }
 
 /// Answer of GET /customer/availability: the shop that would serve this address and its live stock.
@@ -131,15 +136,15 @@ class Availability {
   final String? message;
 
   factory Availability.fromJson(Map<String, dynamic> j) => Availability(
-        serviceable: asBool(j['serviceable']),
-        retailerId: asIntOrNull(j['retailerId']),
-        shopName: asStr(j['shopName']),
-        distanceKm: asDoubleOrNull(j['distanceKm']),
-        expectedDelivery: asStr(j['expectedDelivery']),
-        minOrderValue: asDoubleOrNull(j['minOrderValue']),
-        deliveryCharge: asDoubleOrNull(j['deliveryCharge']),
-        freeDeliveryAbove: asDoubleOrNull(j['freeDeliveryAbove']),
-        products: asList(j['products'], ProductAvailability.fromJson),
-        message: asStr(j['message']),
-      );
+    serviceable: asBool(j['serviceable']),
+    retailerId: asIntOrNull(j['retailerId']),
+    shopName: asStr(j['shopName']),
+    distanceKm: asDoubleOrNull(j['distanceKm']),
+    expectedDelivery: asStr(j['expectedDelivery']),
+    minOrderValue: asDoubleOrNull(j['minOrderValue']),
+    deliveryCharge: asDoubleOrNull(j['deliveryCharge']),
+    freeDeliveryAbove: asDoubleOrNull(j['freeDeliveryAbove']),
+    products: asList(j['products'], ProductAvailability.fromJson),
+    message: asStr(j['message']),
+  );
 }

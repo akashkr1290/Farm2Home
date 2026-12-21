@@ -1,0 +1,51 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../api_client.dart';
+import '../i18n/locale_controller.dart';
+import '../offline_cache.dart';
+import '../session.dart';
+import 'app_scope.dart';
+
+/// Everything an app needs before the first screen: saved login, language, cache.
+class AppServices {
+  AppServices._(this.api, this.locale);
+  final ApiClient api;
+  final LocaleController locale;
+
+  static Future<AppServices> init() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    final sessions = SessionStore();
+    final locale = LocaleController();
+    final cache = await OfflineCache.open();
+    await Future.wait([sessions.load(), locale.load()]);
+    return AppServices._(ApiClient(sessions, cache), locale);
+  }
+}
+
+/// MaterialApp wired for Hindi/English and the shared scope.
+class EdidsApp extends StatelessWidget {
+  const EdidsApp({super.key, required this.services, required this.titleKey, required this.theme, required this.home});
+
+  final AppServices services;
+  final String titleKey;
+  final ThemeData theme;
+  final Widget home;
+
+  @override
+  Widget build(BuildContext context) => AppScope(
+    api: services.api,
+    locale: services.locale,
+    child: ListenableBuilder(
+      listenable: services.locale,
+      builder: (context, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: services.locale.t(titleKey),
+        theme: theme,
+        locale: services.locale.locale,
+        supportedLocales: const [Locale('hi', 'IN'), Locale('en', 'IN')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: home,
+      ),
+    ),
+  );
+}

@@ -11,10 +11,8 @@ class OfflineCache {
 
   static Future<OfflineCache> open() async => OfflineCache._(await SharedPreferences.getInstance());
 
-  Future<void> put(String key, Object? json) => _prefs.setString(
-        '$_prefix$key',
-        jsonEncode({'at': DateTime.now().toIso8601String(), 'data': json}),
-      );
+  Future<void> put(String key, Object? json) =>
+      _prefs.setString('$_prefix$key', jsonEncode({'at': DateTime.now().toIso8601String(), 'data': json}));
 
   CachedValue? get(String key) {
     final raw = _prefs.getString('$_prefix$key');

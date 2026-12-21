@@ -31,34 +31,34 @@ class Session {
   bool get expiringSoon => DateTime.now().isAfter(expiresAt.subtract(const Duration(seconds: 60)));
 
   factory Session.fromTokens(Map<String, dynamic> t) => Session(
-        accessToken: t['accessToken'] as String,
-        refreshToken: t['refreshToken'] as String,
-        expiresAt: DateTime.now().add(Duration(seconds: (t['expiresIn'] as num).toInt())),
-        userId: (t['userId'] as num).toInt(),
-        role: t['role'] as String,
-        retailerId: (t['retailerId'] as num?)?.toInt(),
-        fullName: t['fullName'] as String?,
-      );
+    accessToken: t['accessToken'] as String,
+    refreshToken: t['refreshToken'] as String,
+    expiresAt: DateTime.now().add(Duration(seconds: (t['expiresIn'] as num).toInt())),
+    userId: (t['userId'] as num).toInt(),
+    role: t['role'] as String,
+    retailerId: (t['retailerId'] as num?)?.toInt(),
+    fullName: t['fullName'] as String?,
+  );
 
   Map<String, dynamic> toJson() => {
-        'accessToken': accessToken,
-        'refreshToken': refreshToken,
-        'expiresAt': expiresAt.toIso8601String(),
-        'userId': userId,
-        'role': role,
-        'retailerId': retailerId,
-        'fullName': fullName,
-      };
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+    'expiresAt': expiresAt.toIso8601String(),
+    'userId': userId,
+    'role': role,
+    'retailerId': retailerId,
+    'fullName': fullName,
+  };
 
   factory Session.fromJson(Map<String, dynamic> j) => Session(
-        accessToken: j['accessToken'] as String,
-        refreshToken: j['refreshToken'] as String,
-        expiresAt: DateTime.parse(j['expiresAt'] as String),
-        userId: j['userId'] as int,
-        role: j['role'] as String,
-        retailerId: j['retailerId'] as int?,
-        fullName: j['fullName'] as String?,
-      );
+    accessToken: j['accessToken'] as String,
+    refreshToken: j['refreshToken'] as String,
+    expiresAt: DateTime.parse(j['expiresAt'] as String),
+    userId: j['userId'] as int,
+    role: j['role'] as String,
+    retailerId: j['retailerId'] as int?,
+    fullName: j['fullName'] as String?,
+  );
 }
 
 /// Holds the current session and tells listeners when it changes (login/logout).

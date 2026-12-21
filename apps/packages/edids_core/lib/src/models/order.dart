@@ -17,13 +17,13 @@ class OrderStatus {
 
   /// Next status the retailer can move to.
   static String? retailerNext(String s) => switch (s) {
-        confirmed => accepted,
-        accepted => preparing,
-        preparing => out,
-        out => delivered,
-        failed => out,
-        _ => null,
-      };
+    confirmed => accepted,
+    accepted => preparing,
+    preparing => out,
+    out => delivered,
+    failed => out,
+    _ => null,
+  };
 }
 
 class OrderLine {
@@ -35,8 +35,14 @@ class OrderLine {
   final double unitPrice;
   final double lineTotal;
 
-  factory OrderLine.fromJson(Map<String, dynamic> j) => OrderLine(asInt(j['productId']), j['productName'] as String,
-      asInt(j['unitCount']), asInt(j['eggQty']), asDouble(j['unitPrice']), asDouble(j['lineTotal']));
+  factory OrderLine.fromJson(Map<String, dynamic> j) => OrderLine(
+    asInt(j['productId']),
+    j['productName'] as String,
+    asInt(j['unitCount']),
+    asInt(j['eggQty']),
+    asDouble(j['unitPrice']),
+    asDouble(j['lineTotal']),
+  );
 }
 
 class OrderEvent {
@@ -47,8 +53,13 @@ class OrderEvent {
   final String? reason;
   final DateTime? changedAt;
 
-  factory OrderEvent.fromJson(Map<String, dynamic> j) => OrderEvent(asStr(j['fromStatus']), j['toStatus'] as String,
-      asStr(j['changedByRole']), asStr(j['reason']), asUtcTime(j['changedAt']));
+  factory OrderEvent.fromJson(Map<String, dynamic> j) => OrderEvent(
+    asStr(j['fromStatus']),
+    j['toStatus'] as String,
+    asStr(j['changedByRole']),
+    asStr(j['reason']),
+    asUtcTime(j['changedAt']),
+  );
 }
 
 /// Full order (GET /…/orders/{id}).
@@ -105,36 +116,40 @@ class Order {
   static String? _address(Object? v) {
     if (v == null) return null;
     if (v is Map) {
-      return ['addressLine1', 'addressLine2', 'landmark', 'locality', 'city', 'pincode']
-          .map((k) => v[k]?.toString())
-          .where((s) => s != null && s.isNotEmpty)
-          .join(', ');
+      return [
+        'addressLine1',
+        'addressLine2',
+        'landmark',
+        'locality',
+        'city',
+        'pincode',
+      ].map((k) => v[k]?.toString()).where((s) => s != null && s.isNotEmpty).join(', ');
     }
     return v.toString();
   }
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
-        id: asInt(j['id']),
-        orderNo: j['orderNo'] as String,
-        customerName: asStr(j['customerName']),
-        customerMobile: asStr(j['customerMobile']),
-        deliveryAddress: _address(j['deliveryAddress']),
-        retailerId: asInt(j['retailerId']),
-        shopName: asStr(j['shopName']),
-        shopMobile: asStr(j['shopMobile']),
-        status: j['status'] as String,
-        paymentMethod: j['paymentMethod'] as String,
-        paymentStatus: j['paymentStatus'] as String,
-        itemsTotal: asDouble(j['itemsTotal']),
-        deliveryCharge: asDouble(j['deliveryCharge']),
-        grandTotal: asDouble(j['grandTotal']),
-        deliveryCode: asStr(j['deliveryCode']),
-        cancelReason: asStr(j['cancelReason']),
-        confirmedAt: asUtcTime(j['confirmedAt']),
-        deliveredAt: asUtcTime(j['deliveredAt']),
-        items: asList(j['items'], OrderLine.fromJson),
-        timeline: asList(j['timeline'], OrderEvent.fromJson),
-      );
+    id: asInt(j['id']),
+    orderNo: j['orderNo'] as String,
+    customerName: asStr(j['customerName']),
+    customerMobile: asStr(j['customerMobile']),
+    deliveryAddress: _address(j['deliveryAddress']),
+    retailerId: asInt(j['retailerId']),
+    shopName: asStr(j['shopName']),
+    shopMobile: asStr(j['shopMobile']),
+    status: j['status'] as String,
+    paymentMethod: j['paymentMethod'] as String,
+    paymentStatus: j['paymentStatus'] as String,
+    itemsTotal: asDouble(j['itemsTotal']),
+    deliveryCharge: asDouble(j['deliveryCharge']),
+    grandTotal: asDouble(j['grandTotal']),
+    deliveryCode: asStr(j['deliveryCode']),
+    cancelReason: asStr(j['cancelReason']),
+    confirmedAt: asUtcTime(j['confirmedAt']),
+    deliveredAt: asUtcTime(j['deliveredAt']),
+    items: asList(j['items'], OrderLine.fromJson),
+    timeline: asList(j['timeline'], OrderEvent.fromJson),
+  );
 }
 
 /// Row of an order list.
@@ -168,17 +183,17 @@ class OrderSummary {
   final DateTime? deliveredAt;
 
   factory OrderSummary.fromJson(Map<String, dynamic> j) => OrderSummary(
-        id: asInt(j['id']),
-        orderNo: j['orderNo'] as String,
-        status: j['status'] as String,
-        paymentMethod: j['paymentMethod'] as String,
-        paymentStatus: j['paymentStatus'] as String,
-        grandTotal: asDouble(j['grandTotal']),
-        retailerId: asIntOrNull(j['retailerId']),
-        shopName: asStr(j['shopName']),
-        pincode: asStr(j['pincode']),
-        summary: asStr(j['summary']),
-        confirmedAt: asUtcTime(j['confirmedAt']),
-        deliveredAt: asUtcTime(j['deliveredAt']),
-      );
+    id: asInt(j['id']),
+    orderNo: j['orderNo'] as String,
+    status: j['status'] as String,
+    paymentMethod: j['paymentMethod'] as String,
+    paymentStatus: j['paymentStatus'] as String,
+    grandTotal: asDouble(j['grandTotal']),
+    retailerId: asIntOrNull(j['retailerId']),
+    shopName: asStr(j['shopName']),
+    pincode: asStr(j['pincode']),
+    summary: asStr(j['summary']),
+    confirmedAt: asUtcTime(j['confirmedAt']),
+    deliveredAt: asUtcTime(j['deliveredAt']),
+  );
 }

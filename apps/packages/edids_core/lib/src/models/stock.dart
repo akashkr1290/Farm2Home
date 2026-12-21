@@ -36,21 +36,21 @@ class Retailer {
   bool get active => status == 'ACTIVE';
 
   factory Retailer.fromJson(Map<String, dynamic> j) => Retailer(
-        id: asInt(j['id']),
-        code: j['code'] as String,
-        shopName: j['shopName'] as String,
-        contactPerson: j['contactPerson'] as String,
-        contactMobile: j['contactMobile'] as String,
-        address: j['address'] as String,
-        pincode: j['pincode'] as String,
-        latitude: asDouble(j['latitude']),
-        longitude: asDouble(j['longitude']),
-        serviceRadiusKm: asDouble(j['serviceRadiusKm']),
-        openingTime: j['openingTime'].toString(),
-        closingTime: j['closingTime'].toString(),
-        autoAccept: asBool(j['autoAccept']),
-        status: j['status'] as String,
-      );
+    id: asInt(j['id']),
+    code: j['code'] as String,
+    shopName: j['shopName'] as String,
+    contactPerson: j['contactPerson'] as String,
+    contactMobile: j['contactMobile'] as String,
+    address: j['address'] as String,
+    pincode: j['pincode'] as String,
+    latitude: asDouble(j['latitude']),
+    longitude: asDouble(j['longitude']),
+    serviceRadiusKm: asDouble(j['serviceRadiusKm']),
+    openingTime: j['openingTime'].toString(),
+    closingTime: j['closingTime'].toString(),
+    autoAccept: asBool(j['autoAccept']),
+    status: j['status'] as String,
+  );
 }
 
 /// Farm batch (owner view).
@@ -86,19 +86,19 @@ class Batch {
   int get farmAvailable => farmOnHand - farmBlocked;
 
   factory Batch.fromJson(Map<String, dynamic> j) => Batch(
-        id: asInt(j['id']),
-        batchCode: j['batchCode'] as String,
-        productId: asInt(j['productId']),
-        productName: j['productName'] as String,
-        collectionDate: asDate(j['collectionDate']),
-        packingDate: asDate(j['packingDate']),
-        bestBeforeDate: asDate(j['bestBeforeDate']),
-        initialQty: asInt(j['initialQty']),
-        status: j['status'] as String,
-        farmOnHand: asInt(j['farmOnHand']),
-        farmBlocked: asInt(j['farmBlocked']),
-        farmInTransit: asInt(j['farmInTransit']),
-      );
+    id: asInt(j['id']),
+    batchCode: j['batchCode'] as String,
+    productId: asInt(j['productId']),
+    productName: j['productName'] as String,
+    collectionDate: asDate(j['collectionDate']),
+    packingDate: asDate(j['packingDate']),
+    bestBeforeDate: asDate(j['bestBeforeDate']),
+    initialQty: asInt(j['initialQty']),
+    status: j['status'] as String,
+    farmOnHand: asInt(j['farmOnHand']),
+    farmBlocked: asInt(j['farmBlocked']),
+    farmInTransit: asInt(j['farmInTransit']),
+  );
 }
 
 /// Stock of one batch at one shop.
@@ -130,18 +130,18 @@ class ShopBatch {
   final int available;
 
   factory ShopBatch.fromJson(Map<String, dynamic> j) => ShopBatch(
-        batchId: asInt(j['batchId']),
-        batchCode: j['batchCode'] as String,
-        productId: asInt(j['productId']),
-        productName: j['productName'] as String,
-        collectionDate: asDate(j['collectionDate']),
-        bestBeforeDate: asDate(j['bestBeforeDate']),
-        batchStatus: j['batchStatus'] as String,
-        onHand: asInt(j['onHand']),
-        reserved: asInt(j['reserved']),
-        blocked: asInt(j['blocked']),
-        available: asInt(j['available']),
-      );
+    batchId: asInt(j['batchId']),
+    batchCode: j['batchCode'] as String,
+    productId: asInt(j['productId']),
+    productName: j['productName'] as String,
+    collectionDate: asDate(j['collectionDate']),
+    bestBeforeDate: asDate(j['bestBeforeDate']),
+    batchStatus: j['batchStatus'] as String,
+    onHand: asInt(j['onHand']),
+    reserved: asInt(j['reserved']),
+    blocked: asInt(j['blocked']),
+    available: asInt(j['available']),
+  );
 }
 
 class DispatchItem {
@@ -174,18 +174,18 @@ class DispatchItem {
   bool get hasDiscrepancy => (damagedQty ?? 0) + (shortQty ?? 0) > 0;
 
   factory DispatchItem.fromJson(Map<String, dynamic> j) => DispatchItem(
-        id: asInt(j['id']),
-        batchId: asInt(j['batchId']),
-        batchCode: j['batchCode'] as String,
-        productId: asInt(j['productId']),
-        productName: j['productName'] as String,
-        bestBeforeDate: asDate(j['bestBeforeDate']),
-        dispatchedQty: asInt(j['dispatchedQty']),
-        receivedQty: asIntOrNull(j['receivedQty']),
-        damagedQty: asIntOrNull(j['damagedQty']),
-        shortQty: asIntOrNull(j['shortQty']),
-        discrepancyResolution: asStr(j['discrepancyResolution']),
-      );
+    id: asInt(j['id']),
+    batchId: asInt(j['batchId']),
+    batchCode: j['batchCode'] as String,
+    productId: asInt(j['productId']),
+    productName: j['productName'] as String,
+    bestBeforeDate: asDate(j['bestBeforeDate']),
+    dispatchedQty: asInt(j['dispatchedQty']),
+    receivedQty: asIntOrNull(j['receivedQty']),
+    damagedQty: asIntOrNull(j['damagedQty']),
+    shortQty: asIntOrNull(j['shortQty']),
+    discrepancyResolution: asStr(j['discrepancyResolution']),
+  );
 }
 
 class Dispatch {
@@ -218,16 +218,16 @@ class Dispatch {
   int get totalQty => items.fold(0, (s, i) => s + i.dispatchedQty);
 
   factory Dispatch.fromJson(Map<String, dynamic> j) => Dispatch(
-        id: asInt(j['id']),
-        dispatchNo: j['dispatchNo'] as String,
-        retailerId: asInt(j['retailerId']),
-        shopName: j['shopName'] as String,
-        status: j['status'] as String,
-        dispatchedAt: asUtcTime(j['dispatchedAt']),
-        receivedAt: asUtcTime(j['receivedAt']),
-        vehicleOrNote: asStr(j['vehicleOrNote']),
-        remarks: asStr(j['remarks']),
-        createdAt: asUtcTime(j['createdAt']),
-        items: asList(j['items'], DispatchItem.fromJson),
-      );
+    id: asInt(j['id']),
+    dispatchNo: j['dispatchNo'] as String,
+    retailerId: asInt(j['retailerId']),
+    shopName: j['shopName'] as String,
+    status: j['status'] as String,
+    dispatchedAt: asUtcTime(j['dispatchedAt']),
+    receivedAt: asUtcTime(j['receivedAt']),
+    vehicleOrNote: asStr(j['vehicleOrNote']),
+    remarks: asStr(j['remarks']),
+    createdAt: asUtcTime(j['createdAt']),
+    items: asList(j['items'], DispatchItem.fromJson),
+  );
 }
