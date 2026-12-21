@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk-customer apk-business apks preview otp
+.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk preview otp
 
 help:            ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -60,34 +60,24 @@ test:            ## run backend tests against test-db (start it first with: make
 API_BASE ?= $(shell set -a; [ -f .env ] && . ./.env; echo "https://$${DOMAIN:-localhost}/api/v1")
 FLUTTER_BUILD := flutter build apk --release --split-per-abi --dart-define=API_BASE=$(API_BASE)
 
-apps-get:        ## download Flutter packages for both apps
+apps-get:        ## download Flutter packages for the app
 	cd apps/packages/edids_core && flutter pub get
-	cd apps/customer_app && flutter pub get
-	cd apps/business_app && flutter pub get
+	cd apps/app && flutter pub get
 
-apps-check:      ## analyze and unit-test both apps
+apps-check:      ## analyze and unit-test the app
 	cd apps/packages/edids_core && flutter analyze && flutter test
-	cd apps/customer_app && flutter analyze && flutter test
-	cd apps/business_app && flutter analyze && flutter test
+	cd apps/app && flutter analyze && flutter test
 
-apk-customer:    ## release APKs of the Customer App
-	cd apps/customer_app && $(FLUTTER_BUILD)
-	@ls -lh apps/customer_app/build/app/outputs/flutter-apk/*-release.apk
-
-apk-business:    ## release APKs of the Business App
-	cd apps/business_app && $(FLUTTER_BUILD)
-	@ls -lh apps/business_app/build/app/outputs/flutter-apk/*-release.apk
-
-apks: apk-customer apk-business ## build both apps
+apk:             ## release APKs of the Farm2Home app (all roles)
+	cd apps/app && $(FLUTTER_BUILD)
+	@ls -lh apps/app/build/app/outputs/flutter-apk/*-release.apk
 
 WEB_BUILD := flutter build web --release --dart-define=API_BASE=/api/v1 --no-web-resources-cdn --no-wasm-dry-run
 
-preview:         ## open both apps in the browser: http://localhost:8081/customer/ and /business/
-	cd apps/customer_app && $(WEB_BUILD) --base-href /customer/
-	cd apps/business_app && $(WEB_BUILD) --base-href /business/
+preview:         ## open the app in the browser: http://localhost:8081/
+	cd apps/app && $(WEB_BUILD)
 	$(COMPOSE) --profile preview up -d --build apps-web
-	@echo "Customer App: http://localhost:8081/customer/"
-	@echo "Business App: http://localhost:8081/business/"
+	@echo "Farm2Home app: http://localhost:8081/"
 	@echo "OTP codes: make otp"
 
 otp:             ## show the latest OTP codes (dev SMS provider writes them to the log)

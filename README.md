@@ -8,7 +8,7 @@ Backend, server setup and Android apps for the **Farm Owner → Retailer → Cus
 | Database | MySQL 8.4 (InnoDB, row locks, binlog) | `deploy/mysql/` |
 | Reverse proxy, HTTPS, rate limits | Nginx 1.27 + Let's Encrypt (certbot) | `deploy/nginx/` |
 | Monitoring (optional) | Prometheus + Grafana | `deploy/prometheus/`, `deploy/grafana/` |
-| Mobile apps (Android) | Flutter: Customer App, Business App (owner, staff, retailer) | `apps/` (see `apps/README.md`) |
+| Mobile apps (Android) | Flutter: one Farm2Home app for customers, retailers, staff and owner | `apps/` (see `apps/README.md`) |
 
 ## 1. Server requirements
 

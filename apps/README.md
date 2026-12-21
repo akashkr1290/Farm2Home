@@ -1,24 +1,27 @@
 # EDIDS mobile apps
 
-Two Flutter apps (Android) and one shared Dart package.
+One Flutter app (Android) for everyone, and one shared Dart package.
 
 | Folder | What it is | Who uses it |
 |---|---|---|
-| `customer_app/` | Customer App: login, address, browse eggs, order, pay, track | Customers |
-| `business_app/` | Business App: one app, login decides the screens | Farm owner, farm staff, retailers |
-| `packages/edids_core/` | API client, models, Hindi/English text, shared widgets | Both apps |
+| `app/` | Farm2Home app: the login decides the screens | Customers, retailers, farm staff, farm owner |
+| `app/lib/business/` | Owner, staff and retailer screens inside the same app | |
+| `packages/edids_core/` | API client, models, Hindi/English text, shared widgets | The app |
+
+Customers log in with mobile OTP. Retailers, staff and the owner tap
+"Shop / farm login" on the same screen and pick their role.
 
 There are no web dashboards: owner and retailers work from the phone (SRS v1.1).
 Hindi is the default language; English is one tap away.
 
-## What each app does
+## What each role sees
 
-**Customer App**: mobile OTP login, delivery address with GPS, live stock from
+**Customer**: mobile OTP login, delivery address with GPS, live stock from
 the nearest eligible shop, cart and checkout (minimum order, delivery charge,
 free-delivery limit), cash on delivery or Razorpay online payment, order
 tracking with delivery code, cancel, notifications, profile.
 
-**Business App**
+**Business roles**
 - Owner / farm staff: dashboard, egg varieties and prices, batches and farm
   stock (block, unblock, write-off, count correction), stock at every shop,
   stock history, sending stock to shops (drafts, cancel, settling damaged or
@@ -47,11 +50,11 @@ tracking with delivery code, cancel, notifications, profile.
 ## Build the APKs
 
 ```bash
-make apks                                                   # uses https://$DOMAIN/api/v1 from .env
-make apk-customer API_BASE=https://eggs.example.com/api/v1  # or give the address
+make apk                                            # uses https://$DOMAIN/api/v1 from .env
+make apk API_BASE=https://eggs.example.com/api/v1   # or give the address
 ```
 
-APKs land in `apps/<app>/build/app/outputs/flutter-apk/`. Most phones need
+APKs land in `apps/app/build/app/outputs/flutter-apk/`. Most phones need
 `app-arm64-v8a-release.apk`; older phones `app-armeabi-v7a-release.apk`.
 
 ### Testing against the laptop
@@ -60,7 +63,7 @@ The phone must reach the laptop over Wi-Fi, and the laptop's bootstrap
 certificate is self-signed, so use a debug build:
 
 ```bash
-cd apps/customer_app
+cd apps/app
 flutter run --dart-define=API_BASE=https://<laptop-wifi-ip>/api/v1 --dart-define=ALLOW_SELF_SIGNED=true
 ```
 
@@ -76,8 +79,7 @@ users cannot update the app.
 keytool -genkey -v -keystore ~/keys/farm2home.jks -keyalg RSA -keysize 2048 -validity 10000 -alias farm2home
 ```
 
-Then create `apps/customer_app/android/key.properties` and
-`apps/business_app/android/key.properties` (both are git-ignored):
+Then create `apps/app/android/key.properties` (git-ignored):
 
 ```properties
 storePassword=...
@@ -91,9 +93,9 @@ fine for testing only.
 
 ## Push notifications (optional)
 
-Create a Firebase project, add two Android apps with the package names
-`com.farm2home.farm2home_customer` and `com.farm2home.farm2home_business`, and
-put each `google-services.json` in `apps/<app>/android/app/` (git-ignored). The
+Create a Firebase project, add an Android app with the package name
+`com.farm2home.farm2home`, and put its `google-services.json` in
+`apps/app/android/app/` (git-ignored). The
 backend needs `FCM_PROJECT_ID` and `FCM_CREDENTIALS_FILE` in `.env`. Without the
 file the apps still build and work, using the in-app notification list.
 
@@ -106,10 +108,9 @@ The app gets the key id from the backend, so changing keys needs no new APK.
 
 Needs the backend running (`make up`). Then:
 
-    make preview      # builds both apps for web and starts the apps-web container
+    make preview      # builds the app for web and starts the apps-web container
     make otp          # shows the latest OTP codes from the backend log
 
-- Customer app: http://localhost:8081/customer/
-- Business app: http://localhost:8081/business/
+Open http://localhost:8081/ . Owner: "Shop / farm login" → Owner → password from `.env`.
 
 Razorpay online payment does not work in the browser; use COD. Push notifications are off on web.

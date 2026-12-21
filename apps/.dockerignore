@@ -1,5 +1,4 @@
 # only the built web files and the nginx config go into the preview image
 *
 !preview-nginx.conf
-!customer_app/build/web
-!business_app/build/web
+!app/build/web
