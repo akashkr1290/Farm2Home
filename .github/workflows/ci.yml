@@ -32,3 +32,14 @@ jobs:
         run: mvn -B verify
       - name: Build image
         run: docker build -t edids-backend:ci backend
+
+  apps:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Analyze and test
+        run: make apps-get apps-check

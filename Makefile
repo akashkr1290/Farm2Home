@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health
+.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk-customer apk-business apks
 
 help:            ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -54,3 +54,28 @@ test-db:         ## start a throwaway MySQL for tests on port 3307
 
 test:            ## run backend tests against test-db (start it first with: make test-db)
 	cd backend && TEST_DB_URL="$${TEST_DB_URL:-jdbc:mysql://127.0.0.1:3307/edids?useSSL=false&allowPublicKeyRetrieval=true}" mvn -B test
+
+# ---------------------------------------------------------------- mobile apps (need Flutter, see apps/README.md)
+# API address baked into the APKs. Default: DOMAIN from .env
+API_BASE ?= $(shell set -a; [ -f .env ] && . ./.env; echo "https://$${DOMAIN:-localhost}/api/v1")
+FLUTTER_BUILD := flutter build apk --release --split-per-abi --dart-define=API_BASE=$(API_BASE)
+
+apps-get:        ## download Flutter packages for both apps
+	cd apps/packages/edids_core && flutter pub get
+	cd apps/customer_app && flutter pub get
+	cd apps/business_app && flutter pub get
+
+apps-check:      ## analyze and unit-test both apps
+	cd apps/packages/edids_core && flutter analyze && flutter test
+	cd apps/customer_app && flutter analyze && flutter test
+	cd apps/business_app && flutter analyze && flutter test
+
+apk-customer:    ## release APKs of the Customer App
+	cd apps/customer_app && $(FLUTTER_BUILD)
+	@ls -lh apps/customer_app/build/app/outputs/flutter-apk/*-release.apk
+
+apk-business:    ## release APKs of the Business App
+	cd apps/business_app && $(FLUTTER_BUILD)
+	@ls -lh apps/business_app/build/app/outputs/flutter-apk/*-release.apk
+
+apks: apk-customer apk-business ## build both apps

@@ -1,6 +1,6 @@
 # EDIDS – Egg Distribution & Instant Delivery System
 
-Backend and server setup for the **Farm Owner → Retailer → Customer** egg business (SRS v1.1).
+Backend, server setup and Android apps for the **Farm Owner → Retailer → Customer** egg business (SRS v1.1).
 
 | Part | Technology | Folder |
 |---|---|---|
@@ -8,7 +8,7 @@ Backend and server setup for the **Farm Owner → Retailer → Customer** egg bu
 | Database | MySQL 8.4 (InnoDB, row locks, binlog) | `deploy/mysql/` |
 | Reverse proxy, HTTPS, rate limits | Nginx 1.27 + Let's Encrypt (certbot) | `deploy/nginx/` |
 | Monitoring (optional) | Prometheus + Grafana | `deploy/prometheus/`, `deploy/grafana/` |
-| Mobile apps | Flutter (Customer App, Business App) | delivered as a separate patch |
+| Mobile apps (Android) | Flutter: Customer App, Business App (owner, staff, retailer) | `apps/` (see `apps/README.md`) |
 
 ## 1. Server requirements
 
