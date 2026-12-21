@@ -1,7 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Login for owner, farm staff and retailer. Owner and staff use a password
+/// Opened from the customer login. Login for owner, farm staff and retailer. Owner and staff use a password
 /// (OTP also works); retailers usually use OTP.
 class BusinessLoginScreen extends StatefulWidget {
   const BusinessLoginScreen({super.key});
@@ -49,7 +49,13 @@ class _BusinessLoginScreenState extends State<BusinessLoginScreen> {
             onSelectionChanged: (v) => setState(() => _role = v.first),
           ),
           const SizedBox(height: 24),
-          LoginForm(key: ValueKey(_role), role: _role, allowPassword: true),
+          LoginForm(
+            key: ValueKey(_role),
+            role: _role,
+            allowPassword: true,
+            // the app's home switches to this role's screens under this page
+            onLoggedIn: (_) => Navigator.of(context).maybePop(),
+          ),
         ],
       ),
     ),

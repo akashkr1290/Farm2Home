@@ -1,5 +1,6 @@
 /// Business App text (shared text is in edids_core).
 const Map<String, String> businessEn = {
+  'login.business': 'Shop / farm login',
   'rt.myShop': 'My shop',
   'rt.shopEditHint': 'To change these details, ask the farm owner.',
   'rt.active': 'To do',
@@ -246,6 +247,7 @@ const Map<String, String> businessEn = {
 };
 
 const Map<String, String> businessHi = {
+  'login.business': 'दुकान / फ़ार्म लॉगिन',
   'rt.myShop': 'मेरी दुकान',
   'rt.shopEditHint': 'ये जानकारी बदलने के लिए फ़ार्म मालिक से कहें।',
   'rt.active': 'करना है',

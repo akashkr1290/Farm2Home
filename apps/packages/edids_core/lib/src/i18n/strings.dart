@@ -2,7 +2,7 @@
 /// Add a key to both maps; a missing Hindi text falls back to English.
 const Map<String, String> en = {
   // common
-  'app.customer': 'Farm2Home Eggs',
+  'app.customer': 'Farm2Home',
   'app.business': 'Farm2Home Business',
   'ok': 'OK',
   'cancel': 'Cancel',
@@ -77,7 +77,7 @@ const Map<String, String> en = {
 };
 
 const Map<String, String> hi = {
-  'app.customer': 'फ़ार्म2होम अंडे',
+  'app.customer': 'फ़ार्म2होम',
   'app.business': 'फ़ार्म2होम बिज़नेस',
   'ok': 'ठीक है',
   'cancel': 'रद्द करें',

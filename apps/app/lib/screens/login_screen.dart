@@ -1,6 +1,8 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../business/common/login_screen.dart';
+
 /// Customer login with mobile OTP (FR-001). New customers are asked for their name once.
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
@@ -28,6 +30,12 @@ class LoginScreen extends StatelessWidget {
                 Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NameScreen()));
               }
             },
+          ),
+          const SizedBox(height: 24),
+          TextButton.icon(
+            icon: const Icon(Icons.storefront),
+            label: Text(context.tr('login.business')),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BusinessLoginScreen())),
           ),
         ],
       ),

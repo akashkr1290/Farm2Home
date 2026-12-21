@@ -1,6 +1,9 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'business/owner/owner_home.dart';
+import 'business/retailer/retailer_home.dart';
+import 'business/strings.dart';
 import 'customer_state.dart';
 import 'screens/home_shell.dart';
 import 'screens/login_screen.dart';
@@ -10,6 +13,7 @@ import 'strings.dart';
 Future<void> main() async {
   final services = await AppServices.init();
   services.locale.addStrings(en: customerEn, hi: customerHi);
+  services.locale.addStrings(en: businessEn, hi: businessHi);
   final state = CustomerState(services.api);
   // forget addresses and cart when the customer logs out
   services.api.sessions.addListener(() {
@@ -41,13 +45,15 @@ Future<void> _initPush(AppServices services) => Push.init(
   },
   onOpen: (data) {
     final id = int.tryParse('${data['refId'] ?? ''}');
-    if (data['refType'] == 'ORDER' && id != null) {
+    if (data['refType'] == 'ORDER' && id != null && services.api.sessions.current?.isCustomer == true) {
       navigatorKey.currentState?.push(MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: id)));
     }
   },
 );
 
-/// Shows login until a customer session exists, and goes back to login on logout or expiry.
+/// One app for everyone: the login decides which screens appear.
+/// Customers get the shop, retailers their own shop screens, and the owner
+/// and farm staff the farm screens. Goes back to login on logout or expiry.
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -56,7 +62,13 @@ class AuthGate extends StatelessWidget {
     final sessions = context.sessions;
     return ListenableBuilder(
       listenable: sessions,
-      builder: (context, _) => sessions.current?.isCustomer == true ? const HomeShell() : const LoginScreen(),
+      builder: (context, _) {
+        final s = sessions.current;
+        if (s == null) return const LoginScreen();
+        if (s.isCustomer) return const HomeShell();
+        if (s.isRetailer) return const RetailerHome();
+        return const OwnerHome();
+      },
     );
   }
 }
