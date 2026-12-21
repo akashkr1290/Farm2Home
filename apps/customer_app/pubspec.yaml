@@ -13,6 +13,7 @@ dependencies:
   material_ui: ^1.14.0
   geolocator: ^14.2.0
   url_launcher: ^6.3.3
+  razorpay_flutter: ^1.4.7
   edids_core:
     path: ../packages/edids_core
 

@@ -4,6 +4,8 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../payment.dart';
+
 /// My orders, newest first (FR-033).
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -113,7 +115,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
         children: [
           _Header(o),
           if (o.isOpen && o.deliveryCode != null) _DeliveryCode(o.deliveryCode!),
-          ...orderActions(context, o, () => _view.currentState?.reload()),
+          if (o.needsOnlinePayment) PayNowCard(order: o, onPaid: () => _view.currentState?.reload()),
           if (o.isOpen && o.status != OrderStatus.out && o.status != OrderStatus.failed)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -130,9 +132,6 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     ),
   );
 }
-
-/// Extra buttons on the order screen (online payment adds "Pay now").
-List<Widget> Function(BuildContext context, Order o, VoidCallback reload) orderActions = (_, _, _) => const [];
 
 class _Header extends StatelessWidget {
   const _Header(this.o);

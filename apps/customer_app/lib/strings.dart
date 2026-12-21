@@ -1,5 +1,11 @@
 /// Customer App text (shared text is in edids_core).
 const Map<String, String> customerEn = {
+  'pay.now': 'Pay now',
+  'pay.pending': 'Payment of {amt} is pending. Pay online now, or pay the shop at delivery.',
+  'pay.success': 'Payment successful',
+  'pay.processing': 'Payment is being checked. It will update in a few minutes.',
+  'pay.cancelled': 'Payment cancelled. Your order is still confirmed.',
+  'pay.failed': 'Payment failed. Your order is still confirmed; try again or pay at delivery.',
   'orders.none': 'You have not ordered yet.',
   'orders.detail': 'Order details',
   'orders.cancel': 'Cancel order',
@@ -70,6 +76,12 @@ const Map<String, String> customerEn = {
 };
 
 const Map<String, String> customerHi = {
+  'pay.now': 'अभी भुगतान करें',
+  'pay.pending': '{amt} का भुगतान बाकी है। अभी ऑनलाइन दें या डिलीवरी पर दुकान वाले को दें।',
+  'pay.success': 'भुगतान हो गया',
+  'pay.processing': 'भुगतान जाँचा जा रहा है। कुछ मिनट में अपडेट होगा।',
+  'pay.cancelled': 'भुगतान रद्द हुआ। आपका ऑर्डर पक्का है।',
+  'pay.failed': 'भुगतान नहीं हुआ। आपका ऑर्डर पक्का है; फिर कोशिश करें या डिलीवरी पर दें।',
   'orders.none': 'आपने अभी तक कोई ऑर्डर नहीं किया।',
   'orders.detail': 'ऑर्डर का विवरण',
   'orders.cancel': 'ऑर्डर रद्द करें',

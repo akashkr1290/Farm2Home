@@ -4,6 +4,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import '../payment.dart';
 import 'orders_screen.dart';
 
 /// Review the cart with fresh stock and prices, choose payment, place the order (FR-026..FR-030).
@@ -63,6 +64,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       st.clearCart();
       if (!mounted) return;
       await onOrderPlaced(context, order);
+      if (!mounted) return;
+      // the order is already confirmed; payment follows (and can be retried from the order screen)
+      if (order.paymentMethod == 'ONLINE') await payOnline(context, order.id);
       if (!mounted) return;
       // replace checkout with live tracking; `true` tells the shop screen to refresh stock
       Navigator.pushReplacement(
@@ -203,7 +207,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 }
 
 /// Payment methods offered at checkout.
-const availablePaymentMethods = ['COD'];
+const availablePaymentMethods = ['COD', 'ONLINE'];
 
 /// Shows the confirmation after an order is placed.
 Future<void> onOrderPlaced(BuildContext context, Order order) => showDialog<void>(
