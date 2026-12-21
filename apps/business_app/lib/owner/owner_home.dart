@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../common/logout_tile.dart';
 import 'dashboard_screen.dart';
 import 'dispatch_screen.dart';
+import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'retailers_screen.dart';
 import 'stock_screen.dart';
@@ -23,7 +24,7 @@ class _OwnerHomeState extends State<OwnerHome> {
   Widget build(BuildContext context) {
     final pages = <Widget>[
       const DashboardScreen(),
-      EmptyView(text: context.tr('owner.tab.orders')),
+      const OwnerOrdersScreen(),
       const StockScreen(),
       const OwnerMoreScreen(),
     ];
