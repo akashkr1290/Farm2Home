@@ -31,6 +31,17 @@ Future<T?> guard<T>(BuildContext context, Future<T> Function() action) async {
   }
 }
 
+/// Like [guard] for calls whose success has no body (HTTP 204). Returns true on success.
+Future<bool> attempt(BuildContext context, Future<Object?> Function() action) async {
+  try {
+    await action();
+    return true;
+  } catch (e) {
+    if (context.mounted) showError(context, e);
+    return false;
+  }
+}
+
 Future<bool> confirm(BuildContext context, String text) async =>
     await showDialog<bool>(
       context: context,

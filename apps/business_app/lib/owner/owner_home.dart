@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../common/logout_tile.dart';
 import 'dashboard_screen.dart';
 import 'products_screen.dart';
+import 'stock_screen.dart';
 
 /// Farm owner / staff home: Dashboard, Orders, Stock, More.
 class OwnerHome extends StatefulWidget {
@@ -21,7 +22,7 @@ class _OwnerHomeState extends State<OwnerHome> {
     final pages = <Widget>[
       const DashboardScreen(),
       EmptyView(text: context.tr('owner.tab.orders')),
-      EmptyView(text: context.tr('owner.tab.stock')),
+      const StockScreen(),
       const OwnerMoreScreen(),
     ];
     return Scaffold(
