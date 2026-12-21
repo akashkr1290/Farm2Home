@@ -167,7 +167,11 @@ class ApiClient {
     await sessions.save(Session.fromTokens(t));
   }
 
+  /// Extra clean-up on logout, e.g. dropping the push token.
+  Future<void> Function()? beforeLogout;
+
   Future<void> logout() async {
+    await beforeLogout?.call();
     final s = sessions.current;
     if (s != null) {
       try {

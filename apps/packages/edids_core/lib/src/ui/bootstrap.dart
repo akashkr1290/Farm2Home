@@ -31,6 +31,7 @@ class EdidsApp extends StatelessWidget {
     required this.theme,
     required this.home,
     this.wrap,
+    this.navigatorKey,
   });
 
   final AppServices services;
@@ -40,6 +41,9 @@ class EdidsApp extends StatelessWidget {
 
   /// Wraps the navigator, so app-wide scopes are visible on every pushed screen.
   final Widget Function(BuildContext context, Widget navigator)? wrap;
+
+  /// Lets code outside widgets (push notifications) open screens.
+  final GlobalKey<NavigatorState>? navigatorKey;
 
   @override
   Widget build(BuildContext context) => AppScope(
