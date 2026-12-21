@@ -1,5 +1,8 @@
 /// Customer App text (shared text is in edids_core).
 const Map<String, String> customerEn = {
+  'account.editProfile': 'Edit profile',
+  'account.email': 'Email (optional)',
+  'account.emailInvalid': 'Enter a valid email',
   'pay.now': 'Pay now',
   'pay.pending': 'Payment of {amt} is pending. Pay online now, or pay the shop at delivery.',
   'pay.success': 'Payment successful',
@@ -76,6 +79,9 @@ const Map<String, String> customerEn = {
 };
 
 const Map<String, String> customerHi = {
+  'account.editProfile': 'प्रोफ़ाइल बदलें',
+  'account.email': 'ईमेल (वैकल्पिक)',
+  'account.emailInvalid': 'सही ईमेल डालें',
   'pay.now': 'अभी भुगतान करें',
   'pay.pending': '{amt} का भुगतान बाकी है। अभी ऑनलाइन दें या डिलीवरी पर दुकान वाले को दें।',
   'pay.success': 'भुगतान हो गया',

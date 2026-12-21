@@ -19,3 +19,4 @@ export 'src/ui/format.dart';
 export 'src/ui/theme.dart';
 export 'src/ui/widgets.dart';
 export 'src/ui/login_form.dart';
+export 'src/ui/notifications_screen.dart';

@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import 'account_screen.dart';
 import 'orders_screen.dart';
 import 'shop_screen.dart';
 
@@ -24,7 +25,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const ShopScreen(), OrdersScreen(key: _orders), EmptyView(text: context.tr('tab.account'))];
+    final pages = [const ShopScreen(), OrdersScreen(key: _orders), const AccountScreen()];
     return Scaffold(
       body: SafeArea(
         child: IndexedStack(index: _tab, children: pages),
