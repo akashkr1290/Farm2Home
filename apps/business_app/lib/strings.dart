@@ -1,5 +1,17 @@
 /// Business App text (shared text is in edids_core).
 const Map<String, String> businessEn = {
+  'rt.stock': 'My stock',
+  'rt.receive': 'Receive stock',
+  'rt.toReceive': 'To receive',
+  'rt.nothingToReceive': 'No stock on the way right now.',
+  'rt.countHint': 'Count the eggs that arrived. Enter broken eggs as damaged; missing eggs are worked out for you.',
+  'rt.sent': 'Sent',
+  'rt.goodEggs': 'Good eggs received',
+  'rt.countInvalid': 'Good + damaged cannot be more than {n}',
+  'rt.confirmReceipt': 'Confirm received',
+  'rt.confirmAll': 'All eggs arrived fine. Add them to your stock?',
+  'rt.confirmIssues': '{n} eggs damaged or missing will be reported to the farm. Continue?',
+  'rt.received': 'Stock added to your shop',
   'rep.title': 'Reports',
   'rep.type': 'Report',
   'rep.sales': 'Sales',
@@ -206,6 +218,18 @@ const Map<String, String> businessEn = {
 };
 
 const Map<String, String> businessHi = {
+  'rt.stock': 'मेरा स्टॉक',
+  'rt.receive': 'स्टॉक लें',
+  'rt.toReceive': 'लेना बाकी',
+  'rt.nothingToReceive': 'अभी कोई स्टॉक रास्ते में नहीं है।',
+  'rt.countHint': 'आए हुए अंडे गिनें। टूटे अंडे "टूटे" में लिखें; कम अंडे अपने आप गिने जाएँगे।',
+  'rt.sent': 'भेजे',
+  'rt.goodEggs': 'सही अंडे मिले',
+  'rt.countInvalid': 'सही + टूटे {n} से ज़्यादा नहीं हो सकते',
+  'rt.confirmReceipt': 'मिलने की पुष्टि करें',
+  'rt.confirmAll': 'सारे अंडे ठीक आए। अपने स्टॉक में जोड़ें?',
+  'rt.confirmIssues': '{n} टूटे या कम अंडे फ़ार्म को बताए जाएँगे। आगे बढ़ें?',
+  'rt.received': 'स्टॉक आपकी दुकान में जुड़ गया',
   'rep.title': 'रिपोर्ट',
   'rep.type': 'रिपोर्ट',
   'rep.sales': 'बिक्री',
