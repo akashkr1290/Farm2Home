@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/logout_tile.dart';
+import 'orders_screen.dart';
 import 'receive_screen.dart';
 import 'stock_screen.dart';
 
@@ -19,7 +20,7 @@ class _RetailerHomeState extends State<RetailerHome> {
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
-      EmptyView(text: context.tr('owner.tab.orders')),
+      const RetailerOrdersScreen(),
       const RetailerStockScreen(),
       const ReceiveScreen(),
       const RetailerMoreScreen(),
