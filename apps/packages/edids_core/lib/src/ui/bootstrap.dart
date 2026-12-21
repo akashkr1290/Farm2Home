@@ -24,12 +24,22 @@ class AppServices {
 
 /// MaterialApp wired for Hindi/English and the shared scope.
 class EdidsApp extends StatelessWidget {
-  const EdidsApp({super.key, required this.services, required this.titleKey, required this.theme, required this.home});
+  const EdidsApp({
+    super.key,
+    required this.services,
+    required this.titleKey,
+    required this.theme,
+    required this.home,
+    this.wrap,
+  });
 
   final AppServices services;
   final String titleKey;
   final ThemeData theme;
   final Widget home;
+
+  /// Wraps the navigator, so app-wide scopes are visible on every pushed screen.
+  final Widget Function(BuildContext context, Widget navigator)? wrap;
 
   @override
   Widget build(BuildContext context) => AppScope(

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
 import 'addresses_screen.dart';
+import 'checkout_screen.dart';
 
 /// Eggs available from the nearest eligible shop for the chosen address (FR-023..FR-025).
 class ShopScreen extends StatefulWidget {
@@ -27,7 +28,7 @@ class _ShopScreenState extends State<ShopScreen> {
   }
 
   Future<Fetched<Availability>> _load() {
-    final a = CustomerScope.of(context).selected!;
+    final a = CustomerScope.read(context).selected!;
     return context.api.getCached(
       '/customer/availability',
       (j) => Availability.fromJson(j as Map<String, dynamic>),
@@ -78,6 +79,9 @@ class _ShopScreenState extends State<ShopScreen> {
               load: _load,
               builder: (context, av) => av.serviceable ? _Products(av) : _NotServiceable(av),
             ),
+      bottomNavigationBar: a == null || st.cartUnits == 0
+          ? null
+          : _CartBar(onOrdered: () => _view.currentState?.reload()),
     );
   }
 }
@@ -131,7 +135,7 @@ class _Products extends StatelessWidget {
       children: [
         ShopHeader(av),
         if (items.isEmpty) EmptyView(text: context.tr('shop.noStock')),
-        for (final p in items) ProductTile(p),
+        for (final p in items) ProductTile(p, trailing: p.inStock ? QtyStepper(p) : null),
       ],
     );
   }
@@ -214,6 +218,67 @@ class ProductTile extends StatelessWidget {
             ),
             ?trailing,
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// - 2 + buttons, limited by live stock.
+class QtyStepper extends StatelessWidget {
+  const QtyStepper(this.p, {super.key});
+  final ProductAvailability p;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = CustomerScope.of(context);
+    final q = st.qty(p.productId);
+    if (q == 0) {
+      return FilledButton.tonal(
+        style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
+        onPressed: () => st.setQty(p.productId, 1),
+        child: Text(context.tr('cart.add')),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(
+        border: Border.all(color: Theme.of(context).colorScheme.primary),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(icon: const Icon(Icons.remove), onPressed: () => st.setQty(p.productId, q - 1)),
+          Text('$q', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: q >= p.availableUnits || q >= 500 ? null : () => st.setQty(p.productId, q + 1),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CartBar extends StatelessWidget {
+  const _CartBar({required this.onOrdered});
+  final VoidCallback onOrdered;
+
+  @override
+  Widget build(BuildContext context) {
+    final st = CustomerScope.of(context);
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: FilledButton(
+          onPressed: () async {
+            final placed = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(builder: (_) => const CheckoutScreen()),
+            );
+            if (placed == true) onOrdered();
+          },
+          child: Text(context.tr('cart.view', {'n': st.cartUnits})),
         ),
       ),
     );

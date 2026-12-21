@@ -1,7 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Customer-side state shared by tabs: the chosen delivery address.
+/// Customer-side state shared by tabs: the chosen delivery address and the cart.
 class CustomerState extends ChangeNotifier {
   CustomerState(this.api);
 
@@ -9,6 +9,13 @@ class CustomerState extends ChangeNotifier {
   List<Address> addresses = [];
   Address? selected;
   DateTime? offlineSince;
+
+  void reset() {
+    addresses = [];
+    selected = null;
+    cart.clear();
+    notifyListeners();
+  }
 
   Future<void> loadAddresses() async {
     final f = await api.getCached('/customer/addresses', (j) => asList(j, Address.fromJson));
@@ -20,9 +27,39 @@ class CustomerState extends ChangeNotifier {
   }
 
   void select(Address a) {
+    // a different address can mean a different shop, so the cart starts again
+    if (selected?.id != a.id) cart.clear();
     selected = a;
     notifyListeners();
   }
+
+  // ---------------------------------------------------------------- cart
+
+  /// productId -> number of sale units (e.g. 2 trays).
+  final Map<int, int> cart = {};
+
+  int qty(int productId) => cart[productId] ?? 0;
+  int get cartUnits => cart.values.fold(0, (a, b) => a + b);
+
+  void setQty(int productId, int units) {
+    if (units <= 0) {
+      cart.remove(productId);
+    } else {
+      cart[productId] = units;
+    }
+    notifyListeners();
+  }
+
+  void clearCart() {
+    cart.clear();
+    notifyListeners();
+  }
+
+  /// Cart lines priced from the latest availability; drops products no longer offered.
+  List<CartLine> lines(Availability av) => [
+    for (final p in av.products)
+      if (qty(p.productId) > 0) CartLine(p, qty(p.productId)),
+  ];
 
   Future<Address> save(Address a) async {
     final j = a.id == null
@@ -47,4 +84,36 @@ class CustomerScope extends InheritedNotifier<CustomerState> {
 
   static CustomerState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<CustomerScope>()!.notifier!;
+
+  /// Without a rebuild dependency; safe in initState.
+  static CustomerState read(BuildContext context) => context.getInheritedWidgetOfExactType<CustomerScope>()!.notifier!;
+}
+
+class CartLine {
+  CartLine(this.product, this.units);
+  final ProductAvailability product;
+  final int units;
+
+  double get total => product.price * units;
+  int get eggs => product.unitSize * units;
+  bool get enoughStock => units <= product.availableUnits;
+}
+
+/// Bill for the cart, using the shop's delivery rules from availability.
+class Bill {
+  Bill(this.lines, this.av);
+  final List<CartLine> lines;
+  final Availability av;
+
+  double get itemsTotal => lines.fold(0.0, (s, l) => s + l.total);
+  double get deliveryCharge {
+    // same rule as the backend: free when items total reaches the threshold
+    if (av.freeDeliveryAbove != null && itemsTotal >= av.freeDeliveryAbove!) return 0;
+    return av.deliveryCharge ?? 0;
+  }
+
+  double get grandTotal => itemsTotal + deliveryCharge;
+  double get shortOfMinimum => (av.minOrderValue ?? 0) - itemsTotal;
+  bool get belowMinimum => shortOfMinimum > 0;
+  bool get stockOk => lines.every((l) => l.enoughStock);
 }
