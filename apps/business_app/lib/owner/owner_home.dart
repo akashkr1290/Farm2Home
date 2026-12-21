@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/logout_tile.dart';
 import 'dashboard_screen.dart';
+import 'dispatch_screen.dart';
 import 'products_screen.dart';
 import 'retailers_screen.dart';
 import 'stock_screen.dart';
@@ -53,6 +54,7 @@ class MenuEntry {
 
 /// Screens listed under More. Features add their entries here.
 final List<MenuEntry> ownerMenu = [
+  MenuEntry(Icons.local_shipping_outlined, 'disp.title', (_) => const DispatchesScreen()),
   MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen()),
   MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
 ];
