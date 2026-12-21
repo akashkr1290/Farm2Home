@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import 'shop_screen.dart';
 
 /// Bottom navigation: Eggs, My orders, Account.
 class HomeShell extends StatefulWidget {
@@ -30,7 +31,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final pages = [
-      EmptyView(text: context.tr('tab.shop')),
+      const ShopScreen(),
       EmptyView(text: context.tr('tab.orders')),
       EmptyView(text: context.tr('tab.account')),
     ];

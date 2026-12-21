@@ -1,5 +1,18 @@
 /// Customer App text (shared text is in edids_core).
 const Map<String, String> customerEn = {
+  'shop.notServiceable': 'Sorry, no shop delivers to this address yet.',
+  'shop.closed': 'The shops near you are closed now. Please order during shop hours.',
+  'shop.noStock': 'No eggs in stock right now. Please check again later.',
+  'shop.distance': '{km} km away',
+  'shop.eta': 'delivery {eta}',
+  'shop.minOrder': 'min order {amt}',
+  'shop.charge': 'delivery {amt}',
+  'shop.chargeFree': 'delivery {amt}, free above {free}',
+  'shop.freeDelivery': 'free delivery',
+  'shop.collected': 'Collected on {date}',
+  'shop.inStock': 'In stock',
+  'shop.onlyLeft': 'Only {n} left',
+  'shop.outOfStock': 'Out of stock',
   'addr.title': 'Delivery addresses',
   'addr.add': 'Add address',
   'addr.edit': 'Edit address',
@@ -32,6 +45,19 @@ const Map<String, String> customerEn = {
 };
 
 const Map<String, String> customerHi = {
+  'shop.notServiceable': 'माफ़ कीजिए, इस पते पर अभी कोई दुकान डिलीवरी नहीं करती।',
+  'shop.closed': 'आपके पास की दुकानें अभी बंद हैं। दुकान खुलने के समय ऑर्डर करें।',
+  'shop.noStock': 'अभी अंडे स्टॉक में नहीं हैं। कुछ देर बाद देखें।',
+  'shop.distance': '{km} किमी दूर',
+  'shop.eta': 'डिलीवरी {eta}',
+  'shop.minOrder': 'कम से कम {amt}',
+  'shop.charge': 'डिलीवरी {amt}',
+  'shop.chargeFree': 'डिलीवरी {amt}, {free} से ऊपर मुफ़्त',
+  'shop.freeDelivery': 'मुफ़्त डिलीवरी',
+  'shop.collected': '{date} को इकट्ठा किए',
+  'shop.inStock': 'स्टॉक में है',
+  'shop.onlyLeft': 'सिर्फ़ {n} बचे',
+  'shop.outOfStock': 'स्टॉक खत्म',
   'addr.title': 'डिलीवरी पते',
   'addr.add': 'पता जोड़ें',
   'addr.edit': 'पता बदलें',
