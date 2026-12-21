@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:http/http.dart' as http;
-import 'package:http/io_client.dart';
 
 import 'api_exception.dart';
 import 'config.dart';
+import 'http_io.dart' if (dart.library.js_interop) 'http_web.dart' as platform;
 import 'offline_cache.dart';
 import 'session.dart';
 
@@ -39,11 +38,7 @@ class ApiClient {
   /// Called when the refresh token is no longer valid, so the app can show login.
   void Function()? onSessionExpired;
 
-  static http.Client _defaultClient() {
-    final io = HttpClient()..connectionTimeout = AppConfig.timeout;
-    if (AppConfig.allowSelfSigned) io.badCertificateCallback = (_, _, _) => true;
-    return IOClient(io);
-  }
+  static http.Client _defaultClient() => platform.createHttpClient();
 
   Uri _uri(String path, [Map<String, Object?>? query]) {
     final q = <String, String>{};
@@ -100,14 +95,13 @@ class ApiClient {
     http.Response res;
     try {
       res = await http.Response.fromStream(await _http.send(req).timeout(AppConfig.timeout));
-    } on SocketException {
-      throw ApiException.network();
     } on TimeoutException {
       throw ApiException.network();
     } on http.ClientException {
       throw ApiException.network();
-    } on HandshakeException {
-      throw ApiException(0, 'TLS', 'Secure connection failed');
+    } catch (e) {
+      if (platform.isNetworkError(e)) throw ApiException.network();
+      rethrow;
     }
 
     if (res.statusCode == 401 && !retried && sessions.current != null && !path.startsWith('/auth/')) {
@@ -186,5 +180,5 @@ class ApiClient {
 
   /// Registers the phone for push notifications (FCM token).
   Future<void> registerDevice(String token) =>
-      post('/me/devices', body: {'token': token, 'platform': Platform.isIOS ? 'IOS' : 'ANDROID'});
+      post('/me/devices', body: {'token': token, 'platform': platform.devicePlatform()});
 }
