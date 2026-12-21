@@ -1,0 +1,184 @@
+import 'json.dart';
+
+/// Order statuses (backend OrderStatus).
+class OrderStatus {
+  OrderStatus._();
+  static const confirmed = 'CONFIRMED';
+  static const accepted = 'ACCEPTED_BY_RETAILER';
+  static const preparing = 'PREPARING';
+  static const out = 'OUT_FOR_DELIVERY';
+  static const delivered = 'DELIVERED';
+  static const failed = 'DELIVERY_FAILED';
+  static const cancelled = 'CANCELLED';
+
+  /// Happy path, used for the tracking stepper.
+  static const flow = [confirmed, accepted, preparing, out, delivered];
+  static const open = {confirmed, accepted, preparing, out, failed};
+
+  /// Next status the retailer can move to.
+  static String? retailerNext(String s) => switch (s) {
+        confirmed => accepted,
+        accepted => preparing,
+        preparing => out,
+        out => delivered,
+        failed => out,
+        _ => null,
+      };
+}
+
+class OrderLine {
+  OrderLine(this.productId, this.productName, this.unitCount, this.eggQty, this.unitPrice, this.lineTotal);
+  final int productId;
+  final String productName;
+  final int unitCount;
+  final int eggQty;
+  final double unitPrice;
+  final double lineTotal;
+
+  factory OrderLine.fromJson(Map<String, dynamic> j) => OrderLine(asInt(j['productId']), j['productName'] as String,
+      asInt(j['unitCount']), asInt(j['eggQty']), asDouble(j['unitPrice']), asDouble(j['lineTotal']));
+}
+
+class OrderEvent {
+  OrderEvent(this.fromStatus, this.toStatus, this.changedByRole, this.reason, this.changedAt);
+  final String? fromStatus;
+  final String toStatus;
+  final String? changedByRole;
+  final String? reason;
+  final DateTime? changedAt;
+
+  factory OrderEvent.fromJson(Map<String, dynamic> j) => OrderEvent(asStr(j['fromStatus']), j['toStatus'] as String,
+      asStr(j['changedByRole']), asStr(j['reason']), asUtcTime(j['changedAt']));
+}
+
+/// Full order (GET /…/orders/{id}).
+class Order {
+  Order({
+    required this.id,
+    required this.orderNo,
+    this.customerName,
+    this.customerMobile,
+    this.deliveryAddress,
+    required this.retailerId,
+    this.shopName,
+    this.shopMobile,
+    required this.status,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    required this.itemsTotal,
+    required this.deliveryCharge,
+    required this.grandTotal,
+    this.deliveryCode,
+    this.cancelReason,
+    this.confirmedAt,
+    this.deliveredAt,
+    this.items = const [],
+    this.timeline = const [],
+  });
+
+  final int id;
+  final String orderNo;
+  final String? customerName;
+  final String? customerMobile;
+  final String? deliveryAddress;
+  final int retailerId;
+  final String? shopName;
+  final String? shopMobile;
+  final String status;
+  final String paymentMethod;
+  final String paymentStatus;
+  final double itemsTotal;
+  final double deliveryCharge;
+  final double grandTotal;
+  final String? deliveryCode;
+  final String? cancelReason;
+  final DateTime? confirmedAt;
+  final DateTime? deliveredAt;
+  final List<OrderLine> items;
+  final List<OrderEvent> timeline;
+
+  bool get isOpen => OrderStatus.open.contains(status);
+  bool get isPaid => paymentStatus == 'PAID';
+  bool get needsOnlinePayment => paymentMethod == 'ONLINE' && !isPaid && status != OrderStatus.cancelled;
+
+  /// Delivery address is stored as a JSON snapshot; the backend may send it as text or object.
+  static String? _address(Object? v) {
+    if (v == null) return null;
+    if (v is Map) {
+      return ['addressLine1', 'addressLine2', 'landmark', 'locality', 'city', 'pincode']
+          .map((k) => v[k]?.toString())
+          .where((s) => s != null && s.isNotEmpty)
+          .join(', ');
+    }
+    return v.toString();
+  }
+
+  factory Order.fromJson(Map<String, dynamic> j) => Order(
+        id: asInt(j['id']),
+        orderNo: j['orderNo'] as String,
+        customerName: asStr(j['customerName']),
+        customerMobile: asStr(j['customerMobile']),
+        deliveryAddress: _address(j['deliveryAddress']),
+        retailerId: asInt(j['retailerId']),
+        shopName: asStr(j['shopName']),
+        shopMobile: asStr(j['shopMobile']),
+        status: j['status'] as String,
+        paymentMethod: j['paymentMethod'] as String,
+        paymentStatus: j['paymentStatus'] as String,
+        itemsTotal: asDouble(j['itemsTotal']),
+        deliveryCharge: asDouble(j['deliveryCharge']),
+        grandTotal: asDouble(j['grandTotal']),
+        deliveryCode: asStr(j['deliveryCode']),
+        cancelReason: asStr(j['cancelReason']),
+        confirmedAt: asUtcTime(j['confirmedAt']),
+        deliveredAt: asUtcTime(j['deliveredAt']),
+        items: asList(j['items'], OrderLine.fromJson),
+        timeline: asList(j['timeline'], OrderEvent.fromJson),
+      );
+}
+
+/// Row of an order list.
+class OrderSummary {
+  OrderSummary({
+    required this.id,
+    required this.orderNo,
+    required this.status,
+    required this.paymentMethod,
+    required this.paymentStatus,
+    required this.grandTotal,
+    this.retailerId,
+    this.shopName,
+    this.pincode,
+    this.summary,
+    this.confirmedAt,
+    this.deliveredAt,
+  });
+
+  final int id;
+  final String orderNo;
+  final String status;
+  final String paymentMethod;
+  final String paymentStatus;
+  final double grandTotal;
+  final int? retailerId;
+  final String? shopName;
+  final String? pincode;
+  final String? summary;
+  final DateTime? confirmedAt;
+  final DateTime? deliveredAt;
+
+  factory OrderSummary.fromJson(Map<String, dynamic> j) => OrderSummary(
+        id: asInt(j['id']),
+        orderNo: j['orderNo'] as String,
+        status: j['status'] as String,
+        paymentMethod: j['paymentMethod'] as String,
+        paymentStatus: j['paymentStatus'] as String,
+        grandTotal: asDouble(j['grandTotal']),
+        retailerId: asIntOrNull(j['retailerId']),
+        shopName: asStr(j['shopName']),
+        pincode: asStr(j['pincode']),
+        summary: asStr(j['summary']),
+        confirmedAt: asUtcTime(j['confirmedAt']),
+        deliveredAt: asUtcTime(j['deliveredAt']),
+      );
+}
