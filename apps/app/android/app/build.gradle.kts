@@ -13,7 +13,7 @@ val keystoreProperties = Properties().apply {
 }
 
 android {
-    namespace = "com.farm2home.farm2home_customer"
+    namespace = "com.farm2home.farm2home"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -23,7 +23,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.farm2home.farm2home_customer"
+        applicationId = "com.farm2home.farm2home"
         // Android 7.0+; covers almost every phone in use in rural areas
         minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion

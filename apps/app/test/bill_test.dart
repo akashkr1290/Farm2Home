@@ -1,5 +1,5 @@
 import 'package:edids_core/edids_core.dart';
-import 'package:farm2home_customer/customer_state.dart';
+import 'package:farm2home/customer_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Availability _av(int stock) => Availability.fromJson({

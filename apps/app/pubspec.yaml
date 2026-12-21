@@ -1,5 +1,5 @@
-name: farm2home_customer
-description: Farm2Home customer app - order fresh eggs from the nearest shop.
+name: farm2home
+description: Farm2Home - one app for customers, retailers, farm staff and the farm owner.
 publish_to: none
 version: 1.0.0+1
 

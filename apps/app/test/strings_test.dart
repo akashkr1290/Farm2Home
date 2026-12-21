@@ -1,5 +1,5 @@
 import 'package:edids_core/src/i18n/strings.dart' as core;
-import 'package:farm2home_customer/strings.dart';
+import 'package:farm2home/strings.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

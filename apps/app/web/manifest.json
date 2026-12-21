@@ -1,6 +1,6 @@
 {
-    "name": "farm2home_customer",
-    "short_name": "farm2home_customer",
+    "name": "Farm2Home",
+    "short_name": "Farm2Home",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
