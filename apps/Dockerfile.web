@@ -1,0 +1,7 @@
+# Browser preview of both apps for testing on the laptop (not for production;
+# real users get the Android APKs). `make preview` builds the web files with the
+# Flutter already installed on the laptop, then this small image serves them.
+FROM nginx:1.27-alpine
+COPY preview-nginx.conf /etc/nginx/conf.d/default.conf
+COPY customer_app/build/web /usr/share/nginx/html/customer
+COPY business_app/build/web /usr/share/nginx/html/business

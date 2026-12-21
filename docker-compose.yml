@@ -123,6 +123,20 @@ services:
         limits: { memory: 256m }
     logging: *logging
 
+
+  # ---- optional laptop preview of both apps in a browser: make preview ----
+  apps-web:
+    build:
+      context: ./apps
+      dockerfile: Dockerfile.web
+    image: edids-apps-web:latest
+    profiles: [preview]
+    restart: unless-stopped
+    depends_on: [backend]
+    ports: ["127.0.0.1:8081:80"]
+    networks: [internal]
+    logging: *logging
+
 volumes:
   mysql-data:
   prometheus-data:

@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk-customer apk-business apks
+.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk-customer apk-business apks preview otp
 
 help:            ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -79,3 +79,16 @@ apk-business:    ## release APKs of the Business App
 	@ls -lh apps/business_app/build/app/outputs/flutter-apk/*-release.apk
 
 apks: apk-customer apk-business ## build both apps
+
+WEB_BUILD := flutter build web --release --dart-define=API_BASE=/api/v1 --no-web-resources-cdn --no-wasm-dry-run
+
+preview:         ## open both apps in the browser: http://localhost:8081/customer/ and /business/
+	cd apps/customer_app && $(WEB_BUILD) --base-href /customer/
+	cd apps/business_app && $(WEB_BUILD) --base-href /business/
+	$(COMPOSE) --profile preview up -d --build apps-web
+	@echo "Customer App: http://localhost:8081/customer/"
+	@echo "Business App: http://localhost:8081/business/"
+	@echo "OTP codes: make otp"
+
+otp:             ## show the latest OTP codes (dev SMS provider writes them to the log)
+	@$(COMPOSE) logs --tail=500 backend | grep -o 'OTP for [0-9]* is [0-9]*' | tail -5

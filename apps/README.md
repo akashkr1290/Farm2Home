@@ -101,3 +101,15 @@ file the apps still build and work, using the in-app notification list.
 
 Set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` in `.env`.
 The app gets the key id from the backend, so changing keys needs no new APK.
+
+## Browser preview (laptop testing only)
+
+Needs the backend running (`make up`). Then:
+
+    make preview      # builds both apps for web and starts the apps-web container
+    make otp          # shows the latest OTP codes from the backend log
+
+- Customer app: http://localhost:8081/customer/
+- Business app: http://localhost:8081/business/
+
+Razorpay online payment does not work in the browser; use COD. Push notifications are off on web.
