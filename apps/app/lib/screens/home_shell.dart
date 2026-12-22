@@ -30,16 +30,16 @@ class _HomeShellState extends State<HomeShell> {
       body: SafeArea(
         child: IndexedStack(index: _tab, children: pages),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) {
+      bottomNavigationBar: SoftNavBar(
+        index: _tab,
+        onTap: (i) {
           if (i == 1) _orders.currentState?.reload();
           setState(() => _tab = i);
         },
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.egg_outlined), label: context.tr('tab.shop')),
-          NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), label: context.tr('tab.orders')),
-          NavigationDestination(icon: const Icon(Icons.person_outline), label: context.tr('tab.account')),
+        items: [
+          (Icons.egg_outlined, context.tr('tab.shop')),
+          (Icons.receipt_long_outlined, context.tr('tab.orders')),
+          (Icons.person_outline, context.tr('tab.account')),
         ],
       ),
     );

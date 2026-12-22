@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import 'account_screen.dart';
 import 'addresses_screen.dart';
 import 'checkout_screen.dart';
 
@@ -40,35 +41,17 @@ class _ShopScreenState extends State<ShopScreen> {
   Widget build(BuildContext context) {
     final st = CustomerScope.of(context);
     final a = st.selected;
+    final name = context.sessions.current?.fullName?.trim() ?? '';
     return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 8,
-        title: InkWell(
-          onTap: () =>
-              Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressesScreen(pickMode: true))),
-          child: Row(
-            children: [
-              const Icon(Icons.location_on_outlined),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(context.tr('addr.deliverTo'), style: Theme.of(context).textTheme.labelSmall),
-                    Text(
-                      a == null
-                          ? context.tr('addr.choose')
-                          : (a.label?.isNotEmpty == true ? '${a.label} · ${a.pincode}' : a.oneLine),
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 16),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.expand_more),
-            ],
+      appBar: SoftHeader(
+        icon: Icons.egg_alt_outlined,
+        title: name.isEmpty ? context.tr('home.helloNoName') : context.tr('home.hello', {'name': name}),
+        subtitle: context.tr('login.tagline'),
+        actions: [
+          NotificationBell(
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerNotifications())),
           ),
-        ),
+        ],
       ),
       body: a == null
           ? _NoAddress(
@@ -77,13 +60,48 @@ class _ShopScreenState extends State<ShopScreen> {
           : AsyncView<Availability>(
               key: _view,
               load: _load,
-              builder: (context, av) => av.serviceable ? _Products(av) : _NotServiceable(av),
+              builder: (context, av) => Column(
+                children: [
+                  _AddressBar(a),
+                  Expanded(child: av.serviceable ? _Products(av) : _NotServiceable(av)),
+                ],
+              ),
             ),
       bottomNavigationBar: a == null || st.cartUnits == 0
           ? null
           : _CartBar(onOrdered: () => _view.currentState?.reload()),
     );
   }
+}
+
+/// Chosen delivery address; tap to change it.
+class _AddressBar extends StatelessWidget {
+  const _AddressBar(this.a);
+  final Address a;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: Semantics(
+      button: true,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressesScreen(pickMode: true))),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: context.tr('addr.deliverTo'),
+            prefixIcon: const Icon(Icons.location_on_outlined, color: SoftColors.goldDark),
+            suffixIcon: const Icon(Icons.expand_more),
+          ),
+          child: Text(
+            a.label?.isNotEmpty == true ? '${a.label} · ${a.pincode}' : a.oneLine,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _NoAddress extends StatelessWidget {
@@ -134,6 +152,7 @@ class _Products extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 96),
       children: [
         ShopHeader(av),
+        SectionTitle(context.tr('home.eggs')),
         if (items.isEmpty) EmptyView(text: context.tr('shop.noStock')),
         for (final p in items) ProductTile(p, trailing: p.inStock ? QtyStepper(p) : null),
       ],
@@ -159,12 +178,20 @@ class ShopHeader extends StatelessWidget {
       else
         context.tr('shop.freeDelivery'),
     ];
-    return Card(
-      color: Theme.of(context).colorScheme.primaryContainer,
-      child: ListTile(
-        leading: const Icon(Icons.storefront, size: 36),
-        title: Text(av.shopName ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(lines.join(' · ')),
+    return GlowCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.storefront, size: 28),
+              const SizedBox(width: 10),
+              Expanded(child: Text(av.shopName ?? '', style: Theme.of(context).textTheme.titleLarge)),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [for (final l in lines) SoftPill(l)]),
+        ],
       ),
     );
   }
@@ -185,10 +212,19 @@ class ProductTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 28,
-              backgroundColor: cs.secondaryContainer,
-              child: Text('${p.unitSize}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+            Material(
+              color: SoftColors.raised,
+              shape: const SoftBorder(radius: 16, depth: 3),
+              child: SizedBox.square(
+                dimension: 56,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.egg_alt_outlined, size: 20, color: SoftColors.goldDark),
+                    Text('${p.unitSize}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -241,10 +277,7 @@ class QtyStepper extends StatelessWidget {
       );
     }
     return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: Theme.of(context).colorScheme.primary),
-        borderRadius: BorderRadius.circular(24),
-      ),
+      decoration: BoxDecoration(color: SoftColors.goldTint, borderRadius: BorderRadius.circular(24)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
