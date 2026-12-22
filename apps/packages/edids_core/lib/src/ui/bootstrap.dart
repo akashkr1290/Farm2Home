@@ -54,10 +54,12 @@ class EdidsApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
         title: services.locale.t(titleKey),
+        navigatorKey: navigatorKey,
         theme: theme,
         locale: services.locale.locale,
         supportedLocales: const [Locale('hi', 'IN'), Locale('en', 'IN')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        builder: (context, navigator) => wrap?.call(context, navigator!) ?? navigator!,
         home: home,
       ),
     ),
