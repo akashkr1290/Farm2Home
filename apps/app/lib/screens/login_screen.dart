@@ -2,115 +2,107 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../business/common/login_screen.dart';
+import 'auth_widgets.dart';
+import 'password_screens.dart';
+import 'register_screen.dart';
 
-/// Customer login with mobile OTP (FR-001). New customers are asked for their name once.
-class LoginScreen extends StatelessWidget {
+/// Customer sign-in with mobile number or email and password (FR-021).
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: SoftHeader(
-      icon: Icons.egg_alt_outlined,
-      title: context.tr('app.customer'),
-      subtitle: context.tr('login.tagline'),
-      actions: const [LanguageButton()],
-    ),
-    body: SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          GlowCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.tr('login.hero1'), style: _hero),
-                Text(context.tr('login.hero2'), style: _hero),
-                Text(context.tr('login.hero3'), style: _hero.copyWith(color: SoftColors.goldDark)),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [SoftPill(context.tr('login.point1')), SoftPill(context.tr('login.point2'))],
-                ),
-              ],
-            ),
-          ),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final _form = GlobalKey<FormState>();
+  final _login = TextEditingController();
+  final _password = TextEditingController();
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _login.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    setState(() => _busy = true);
+    // on success the app's home switches to the customer screens
+    await attempt(context, () => context.api.passwordLogin(_login.text.trim(), 'CUSTOMER', _password.text));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
+
+  @override
+  Widget build(BuildContext context) => AuthPage(
+    title: context.tr('auth.welcome'),
+    subtitle: context.tr('auth.welcomeSub'),
+    children: [
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+          child: Form(
+            key: _form,
+            child: AutofillGroup(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(context.tr('login.title'), style: Theme.of(context).textTheme.titleLarge),
-                  const SizedBox(height: 14),
-                  LoginForm(
-                    role: 'CUSTOMER',
-                    onLoggedIn: (isNew) {
-                      if (isNew) {
-                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NameScreen()));
-                      }
-                    },
+                  SoftField(
+                    controller: _login,
+                    label: context.tr('auth.login'),
+                    hint: context.tr('auth.loginHint'),
+                    icon: Icons.person_outline,
+                    keyboard: TextInputType.emailAddress,
+                    autofill: AutofillHints.username,
+                    validator: (v) => isLogin(v) ? null : context.tr('auth.loginInvalid'),
                   ),
+                  SoftField(
+                    controller: _password,
+                    label: context.tr('login.password'),
+                    hint: context.tr('auth.passwordHint'),
+                    icon: Icons.lock_outline,
+                    password: true,
+                    maxLength: 72,
+                    autofill: AutofillHints.password,
+                    validator: (v) => v.isEmpty ? context.tr('required') : null,
+                    onSubmitted: _signIn,
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => _open(ForgotPasswordScreen(role: 'CUSTOMER', login: _login.text.trim())),
+                      child: Text(context.tr('login.forgot')),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  BusyButton(busy: _busy, label: context.tr('auth.signIn'), onPressed: _signIn),
                 ],
               ),
             ),
           ),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.storefront, color: SoftColors.goldDark),
-              title: Text(context.tr('login.business'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(context.tr('login.businessHint')),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BusinessLoginScreen())),
-            ),
-          ),
+        ),
+      ),
+      Wrap(
+        alignment: WrapAlignment.center,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(context.tr('auth.noAccount')),
+          TextButton(onPressed: () => _open(const RegisterScreen()), child: Text(context.tr('auth.register'))),
         ],
       ),
-    ),
-  );
-
-  static const _hero = TextStyle(fontSize: 27, height: 1.2, fontWeight: FontWeight.w800);
-}
-
-/// Asks a new customer for their name and saves it to the profile.
-class NameScreen extends StatefulWidget {
-  const NameScreen({super.key});
-
-  @override
-  State<NameScreen> createState() => _NameScreenState();
-}
-
-class _NameScreenState extends State<NameScreen> {
-  final _name = TextEditingController();
-  bool _busy = false;
-
-  Future<void> _save() async {
-    setState(() => _busy = true);
-    final body = {'fullName': _name.text.trim(), 'preferredLanguage': context.locale.lang};
-    final ok = await guard(context, () => context.api.put('/customer/profile', body: body));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (ok != null) Navigator.of(context).pop();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(automaticallyImplyLeading: false),
-    body: ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Text(context.tr('login.welcome'), style: Theme.of(context).textTheme.titleLarge),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _name,
-          autofocus: true,
-          maxLength: 100,
-          textCapitalization: TextCapitalization.words,
-          decoration: InputDecoration(labelText: context.tr('login.name')),
-          onChanged: (_) => setState(() {}),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.storefront, color: SoftColors.goldDark),
+          title: Text(context.tr('login.business'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(context.tr('login.businessHint')),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _open(const BusinessLoginScreen()),
         ),
-        FilledButton(onPressed: _busy || _name.text.trim().length < 2 ? null : _save, child: Text(context.tr('save'))),
-      ],
-    ),
+      ),
+    ],
   );
 }
