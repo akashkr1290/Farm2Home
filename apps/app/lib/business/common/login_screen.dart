@@ -15,49 +15,50 @@ class _BusinessLoginScreenState extends State<BusinessLoginScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(actions: const [LanguageButton()]),
+    appBar: AppBar(title: Text(context.tr('login.business')), actions: const [LanguageButton(), SizedBox(width: 8)]),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          Icon(Icons.agriculture, size: 72, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 8),
-          Text(
-            context.tr('app.business'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
+          SectionTitle(context.tr('login.role')),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final (role, icon) in _roles)
+                  Expanded(
+                    child: SoftAction(
+                      icon,
+                      context.tr('role.$role'),
+                      selected: _role == role,
+                      onTap: () => setState(() => _role = role),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 24),
-          Text(context.tr('login.role')),
-          const SizedBox(height: 8),
-          SegmentedButton<String>(
-            segments: [
-              ButtonSegment(
-                value: 'RETAILER',
-                label: Text(context.tr('role.RETAILER')),
-                icon: const Icon(Icons.storefront),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 20, 18, 10),
+              child: LoginForm(
+                key: ValueKey(_role),
+                role: _role,
+                allowPassword: true,
+                passwordFirst: _role != 'RETAILER',
+                // the app's home switches to this role's screens under this page
+                onLoggedIn: (_) => Navigator.of(context).maybePop(),
               ),
-              ButtonSegment(value: 'OWNER', label: Text(context.tr('role.OWNER')), icon: const Icon(Icons.agriculture)),
-              ButtonSegment(
-                value: 'FARM_STAFF',
-                label: Text(context.tr('role.FARM_STAFF')),
-                icon: const Icon(Icons.badge_outlined),
-              ),
-            ],
-            selected: {_role},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) => setState(() => _role = v.first),
-          ),
-          const SizedBox(height: 24),
-          LoginForm(
-            key: ValueKey(_role),
-            role: _role,
-            allowPassword: true,
-            // the app's home switches to this role's screens under this page
-            onLoggedIn: (_) => Navigator.of(context).maybePop(),
+            ),
           ),
         ],
       ),
     ),
   );
+
+  static const _roles = [
+    ('RETAILER', Icons.storefront),
+    ('OWNER', Icons.agriculture),
+    ('FARM_STAFF', Icons.badge_outlined),
+  ];
 }

@@ -76,6 +76,15 @@ const Map<String, String> customerEn = {
   'tab.orders': 'My orders',
   'tab.account': 'Account',
   'login.tagline': 'Fresh farm eggs at your door',
+  'login.hero1': 'Fresh eggs.',
+  'login.hero2': 'From the farm.',
+  'login.hero3': 'To your home.',
+  'login.point1': 'Nearest shop',
+  'login.point2': 'Cash or online',
+  'login.businessHint': 'For shops, farm staff and the owner',
+  'home.hello': 'Hello, {name}',
+  'home.helloNoName': 'Hello',
+  'home.eggs': 'Eggs near you',
 };
 
 const Map<String, String> customerHi = {
@@ -155,4 +164,13 @@ const Map<String, String> customerHi = {
   'tab.orders': 'मेरे ऑर्डर',
   'tab.account': 'खाता',
   'login.tagline': 'फ़ार्म के ताज़े अंडे आपके घर तक',
+  'login.hero1': 'ताज़े अंडे।',
+  'login.hero2': 'सीधे फ़ार्म से।',
+  'login.hero3': 'आपके घर तक।',
+  'login.point1': 'सबसे पास की दुकान',
+  'login.point2': 'नकद या ऑनलाइन',
+  'login.businessHint': 'दुकान, फ़ार्म स्टाफ़ और मालिक के लिए',
+  'home.hello': 'नमस्ते, {name}',
+  'home.helloNoName': 'नमस्ते',
+  'home.eggs': 'आपके पास के अंडे',
 };

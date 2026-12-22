@@ -11,10 +11,19 @@ import 'widgets.dart';
 ///
 /// [onLoggedIn] gets `true` when the backend created a new account.
 class LoginForm extends StatefulWidget {
-  const LoginForm({super.key, required this.role, this.allowPassword = false, this.onLoggedIn});
+  const LoginForm({
+    super.key,
+    required this.role,
+    this.allowPassword = false,
+    this.passwordFirst = false,
+    this.onLoggedIn,
+  });
 
   final String role;
   final bool allowPassword;
+
+  /// Opens with the password field; OTP stays one tap away.
+  final bool passwordFirst;
   final void Function(bool newUser)? onLoggedIn;
 
   @override
@@ -25,7 +34,7 @@ class _LoginFormState extends State<LoginForm> {
   final _mobile = TextEditingController();
   final _code = TextEditingController();
   bool _otpSent = false;
-  bool _usePassword = false;
+  late bool _usePassword = widget.passwordFirst;
   bool _busy = false;
   int _resendIn = 0;
   Timer? _timer;
@@ -114,6 +123,7 @@ class _LoginFormState extends State<LoginForm> {
             errorText: _mobile.text.length == 10 && !_mobileOk ? context.tr('login.mobile.invalid') : null,
           ),
           onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => !showCode && _mobileOk ? _sendOtp() : null,
         ),
         if (showCode) ...[
           const SizedBox(height: 8),
@@ -121,14 +131,17 @@ class _LoginFormState extends State<LoginForm> {
           const SizedBox(height: 8),
           TextField(
             controller: _code,
-            autofocus: true,
+            autofocus: _otpSent,
             obscureText: _usePassword,
             keyboardType: _usePassword ? TextInputType.visiblePassword : TextInputType.number,
             maxLength: _usePassword ? 100 : 6,
             autofillHints: [_usePassword ? AutofillHints.password : AutofillHints.oneTimeCode],
             inputFormatters: _usePassword ? null : [FilteringTextInputFormatter.digitsOnly],
             style: TextStyle(fontSize: 20, letterSpacing: _usePassword ? 1 : 8),
-            decoration: InputDecoration(labelText: context.tr(_usePassword ? 'login.password' : 'login.verify')),
+            decoration: InputDecoration(
+              labelText: context.tr(_usePassword ? 'login.password' : 'login.verify'),
+              counterText: _usePassword ? '' : null,
+            ),
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => codeOk && _mobileOk ? (_usePassword ? _password() : _verify()) : null,
           ),
@@ -140,7 +153,14 @@ class _LoginFormState extends State<LoginForm> {
               : (_usePassword ? _password : (_otpSent ? _verify : _sendOtp)),
           child: _busy
               ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(context.tr(_usePassword ? 'login.title' : (_otpSent ? 'login.verify' : 'login.sendOtp'))),
+              : Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(context.tr(_usePassword ? 'login.title' : (_otpSent ? 'login.verify' : 'login.sendOtp'))),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.arrow_forward, size: 20),
+                  ],
+                ),
         ),
         if (_otpSent && !_usePassword)
           Row(

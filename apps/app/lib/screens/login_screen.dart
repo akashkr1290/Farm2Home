@@ -9,38 +9,67 @@ class LoginScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(actions: const [LanguageButton()]),
+    appBar: SoftHeader(
+      icon: Icons.egg_alt_outlined,
+      title: context.tr('app.customer'),
+      subtitle: context.tr('login.tagline'),
+      actions: const [LanguageButton()],
+    ),
     body: SafeArea(
       child: ListView(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
-          Icon(Icons.egg_alt, size: 80, color: Theme.of(context).colorScheme.primary),
-          const SizedBox(height: 8),
-          Text(
-            context.tr('app.customer'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall,
+          GlowCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.tr('login.hero1'), style: _hero),
+                Text(context.tr('login.hero2'), style: _hero),
+                Text(context.tr('login.hero3'), style: _hero.copyWith(color: SoftColors.goldDark)),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [SoftPill(context.tr('login.point1')), SoftPill(context.tr('login.point2'))],
+                ),
+              ],
+            ),
           ),
-          Text(context.tr('login.tagline'), textAlign: TextAlign.center),
-          const SizedBox(height: 32),
-          LoginForm(
-            role: 'CUSTOMER',
-            onLoggedIn: (isNew) {
-              if (isNew) {
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NameScreen()));
-              }
-            },
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(context.tr('login.title'), style: Theme.of(context).textTheme.titleLarge),
+                  const SizedBox(height: 14),
+                  LoginForm(
+                    role: 'CUSTOMER',
+                    onLoggedIn: (isNew) {
+                      if (isNew) {
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NameScreen()));
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: 24),
-          TextButton.icon(
-            icon: const Icon(Icons.storefront),
-            label: Text(context.tr('login.business')),
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BusinessLoginScreen())),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.storefront, color: SoftColors.goldDark),
+              title: Text(context.tr('login.business'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(context.tr('login.businessHint')),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BusinessLoginScreen())),
+            ),
           ),
         ],
       ),
     ),
   );
+
+  static const _hero = TextStyle(fontSize: 27, height: 1.2, fontWeight: FontWeight.w800);
 }
 
 /// Asks a new customer for their name and saves it to the profile.
