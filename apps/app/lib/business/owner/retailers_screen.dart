@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../location/location_field.dart';
-import '../../location/place.dart';
 import '../common/form_fields.dart';
 
 /// Retail shops: add, edit, activate/deactivate, service areas and logins (FR-001..FR-004).
@@ -148,7 +147,7 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
   late final _mobile = TextEditingController(text: r?.contactMobile);
   late final _address = TextEditingController(text: r?.address);
   late final _pincode = TextEditingController(text: r?.pincode);
-  late LatLng? _point = r == null ? null : LatLng(r!.latitude, r!.longitude);
+  late final _location = LocationController(r == null ? null : LatLng(r!.latitude, r!.longitude));
   late final _radius = TextEditingController(text: (r?.serviceRadiusKm ?? 3).toString());
   late TimeOfDay _open = _parse(r?.openingTime) ?? const TimeOfDay(hour: 7, minute: 0);
   late TimeOfDay _close = _parse(r?.closingTime) ?? const TimeOfDay(hour: 21, minute: 0);
@@ -165,12 +164,11 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final point = _point;
-    if (point == null) return showSnack(context, context.tr('loc.need'));
     setState(() => _saving = true);
-    final near = await confirmNearPincode(context, _pincode.text.trim(), point);
+    final ok = await _location.confirm(context, _pincode.text.trim());
     if (!mounted) return;
-    if (!near) return setState(() => _saving = false);
+    if (!ok) return setState(() => _saving = false);
+    final point = _location.point!;
     final body = {
       'shopName': _shop.text.trim(),
       'contactPerson': _person.text.trim(),
@@ -236,12 +234,7 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
             maxLength: 6,
             validator: (v) => pincodeRegex.hasMatch(v) ? null : context.tr('addr.pincodeInvalid'),
           ),
-          LocationField(
-            value: _point,
-            pincode: _pincode,
-            gpsLabel: context.tr('ret.gps'),
-            onChanged: (p) => setState(() => _point = p),
-          ),
+          LocationField(controller: _location, pincode: _pincode),
           Field(
             _radius,
             'ret.radiusKm',

@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
 import '../location/location_field.dart';
-import '../location/place.dart';
 
 /// Saved addresses; tap one to deliver there (FR-022).
 class AddressesScreen extends StatelessWidget {
@@ -104,18 +103,19 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   late final _locality = TextEditingController(text: widget.address?.locality ?? '');
   late final _city = TextEditingController(text: widget.address?.city ?? '');
   late final _pincode = TextEditingController(text: widget.address?.pincode ?? '');
-  late LatLng? _point = widget.address == null ? null : LatLng(widget.address!.latitude, widget.address!.longitude);
+  late final _location = LocationController(
+    widget.address == null ? null : LatLng(widget.address!.latitude, widget.address!.longitude),
+  );
   late bool _default = widget.address?.isDefault ?? false;
   bool _saving = false;
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    final point = _point;
-    if (point == null) return showSnack(context, context.tr('loc.need'));
     setState(() => _saving = true);
-    final near = await confirmNearPincode(context, _pincode.text.trim(), point);
+    final ok = await _location.confirm(context, _pincode.text.trim());
     if (!mounted) return;
-    if (!near) return setState(() => _saving = false);
+    if (!ok) return setState(() => _saving = false);
+    final point = _location.point!;
     String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final a = Address(
       id: widget.address?.id,
@@ -181,12 +181,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               fmt: [FilteringTextInputFormatter.digitsOnly],
               validator: (v) => pincodeRegex.hasMatch(v ?? '') ? null : context.tr('addr.pincodeInvalid'),
             ),
-            LocationField(
-              value: _point,
-              pincode: _pincode,
-              gpsLabel: context.tr('addr.useGps'),
-              onChanged: (p) => setState(() => _point = p),
-            ),
+            LocationField(controller: _location, pincode: _pincode),
             field(_label, 'addr.label', max: 30),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

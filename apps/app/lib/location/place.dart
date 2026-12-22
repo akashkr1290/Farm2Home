@@ -32,11 +32,16 @@ Future<bool> confirmNearPincode(BuildContext context, String pincode, LatLng poi
       .map((p) => const Distance().as(LengthUnit.Kilometer, p.point, point))
       .reduce((a, b) => a < b ? a : b);
   if (km <= _farKm) return true;
+  return confirmLocation(context, context.tr('loc.farBody', {'km': km.round().toString(), 'pin': pincode}));
+}
+
+/// Asks about a location that may be wrong. Returns true to save it as it is.
+Future<bool> confirmLocation(BuildContext context, String question) async {
   final go = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
       title: Text(context.tr('loc.farTitle')),
-      content: Text(context.tr('loc.farBody', {'km': km.round().toString(), 'pin': pincode})),
+      content: Text(question),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, true), child: Text(context.tr('loc.saveAnyway'))),
         FilledButton(onPressed: () => Navigator.pop(c, false), child: Text(context.tr('loc.fix'))),
