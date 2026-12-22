@@ -39,7 +39,7 @@ class GeoTests extends IntegrationTestBase {
         });
         s.start();
         String url = "http://127.0.0.1:" + s.getAddress().getPort();
-        PlaceSearch search = new PlaceSearch(url, "Farm2Home/test");
+        PlaceSearch search = new PlaceSearch(url, "Farm2Home/test", 24.5, 85.5);
         try {
             assertThat(search.find(" 805110 ")).containsExactly(new PlaceSearch.Place("805110, Nawada", 24.88, 85.54));
             search.find("805110");
@@ -49,7 +49,7 @@ class GeoTests extends IntegrationTestBase {
         }
         assertThat(calls).hasSize(2);
         assertThat(calls.get(0)).startsWith("Farm2Home/test /search?postalcode=805110&countrycodes=in");
-        assertThat(calls.get(1)).contains("q=hisua%20bazar");
+        assertThat(calls.get(1)).contains("q=hisua%20bazar", "viewbox=84.5,25.5,86.5,23.5");
         assertThatThrownBy(() -> search.find("Rajauli")).isInstanceOf(ApiException.class);
     }
 }

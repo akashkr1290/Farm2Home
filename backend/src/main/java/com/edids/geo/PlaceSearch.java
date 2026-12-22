@@ -31,6 +31,7 @@ public class PlaceSearch {
     private static final long GAP_NANOS = Duration.ofMillis(1100).toNanos();
 
     private final RestClient http;
+    private final String nearby;
     private final ReentrantLock turn = new ReentrantLock(true);
     private long lastCall = System.nanoTime() - GAP_NANOS;
     private final Map<String, List<Place>> cache = new LinkedHashMap<>(64, 0.75f, true) {
@@ -38,7 +39,10 @@ public class PlaceSearch {
         protected boolean removeEldestEntry(Map.Entry<String, List<Place>> e) { return size() > CACHE_SIZE; }
     };
 
-    public PlaceSearch(@Value("${edids.geo.search-url}") String url, @Value("${edids.geo.user-agent}") String userAgent) {
+    public PlaceSearch(@Value("${edids.geo.search-url}") String url, @Value("${edids.geo.user-agent}") String userAgent,
+                       @Value("${edids.geo.center-latitude}") double lat, @Value("${edids.geo.center-longitude}") double lng) {
+        // villages share names across India: prefer the ones around our own area
+        nearby = (lng - 1) + "," + (lat + 1) + "," + (lng + 1) + "," + (lat - 1);
         var f = new SimpleClientHttpRequestFactory();
         f.setConnectTimeout(Duration.ofSeconds(4));
         f.setReadTimeout(Duration.ofSeconds(6));
@@ -81,7 +85,8 @@ public class PlaceSearch {
         boolean pin = q.matches("[1-9][0-9]{5}");
         JsonNode r = http.get().uri(b -> b.path("/search")
                         .queryParam(pin ? "postalcode" : "q", "{q}")
-                        .queryParam("countrycodes", "in").queryParam("format", "jsonv2").queryParam("limit", 5).build(q))
+                        .queryParam("countrycodes", "in").queryParam("format", "jsonv2").queryParam("limit", 5)
+                        .queryParam("viewbox", nearby).build(q))
                 .retrieve().body(JsonNode.class);
         List<Place> out = new ArrayList<>();
         if (r != null) for (JsonNode n : r) out.add(new Place(n.path("display_name").asText(), n.path("lat").asDouble(), n.path("lon").asDouble()));
