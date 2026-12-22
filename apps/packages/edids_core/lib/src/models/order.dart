@@ -79,6 +79,8 @@ class Order {
     required this.itemsTotal,
     required this.deliveryCharge,
     required this.grandTotal,
+    this.latitude,
+    this.longitude,
     this.deliveryCode,
     this.cancelReason,
     this.confirmedAt,
@@ -92,6 +94,10 @@ class Order {
   final String? customerName;
   final String? customerMobile;
   final String? deliveryAddress;
+
+  /// Where the customer saved their address with GPS; null when contact details are hidden.
+  final double? latitude;
+  final double? longitude;
   final int retailerId;
   final String? shopName;
   final String? shopMobile;
@@ -112,6 +118,14 @@ class Order {
   bool get isPaid => paymentStatus == 'PAID';
   bool get needsOnlinePayment => paymentMethod == 'ONLINE' && !isPaid && status != OrderStatus.cancelled;
 
+  /// Google Maps route from the phone's own location to the customer. Needs no API key.
+  Uri? get routeUrl => latitude == null || longitude == null
+      ? null
+      : Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$latitude,$longitude'});
+
+  /// The backend ends the address text with the saved position: "House 1, Town [25.61,85.14]".
+  static final _position = RegExp(r'\s*\[(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)\]$');
+
   /// Delivery address is stored as a JSON snapshot; the backend may send it as text or object.
   static String? _address(Object? v) {
     if (v == null) return null;
@@ -125,8 +139,11 @@ class Order {
         'pincode',
       ].map((k) => v[k]?.toString()).where((s) => s != null && s.isNotEmpty).join(', ');
     }
-    return v.toString();
+    return v.toString().replaceFirst(_position, '');
   }
+
+  static double? _coordinate(Object? address, int group) =>
+      address is String ? double.tryParse(_position.firstMatch(address)?.group(group) ?? '') : null;
 
   factory Order.fromJson(Map<String, dynamic> j) => Order(
     id: asInt(j['id']),
@@ -134,6 +151,8 @@ class Order {
     customerName: asStr(j['customerName']),
     customerMobile: asStr(j['customerMobile']),
     deliveryAddress: _address(j['deliveryAddress']),
+    latitude: _coordinate(j['deliveryAddress'], 1),
+    longitude: _coordinate(j['deliveryAddress'], 2),
     retailerId: asInt(j['retailerId']),
     shopName: asStr(j['shopName']),
     shopMobile: asStr(j['shopMobile']),

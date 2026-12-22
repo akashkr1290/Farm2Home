@@ -47,7 +47,15 @@ void main() {
       'deliveryCharge': 20,
       'freeDeliveryAbove': 200,
       'products': [
-        {'productId': 1, 'name': 'Tray', 'nameHi': 'ट्रे', 'saleUnit': 'TRAY_30', 'unitSize': 30, 'price': 180, 'availableUnits': 4},
+        {
+          'productId': 1,
+          'name': 'Tray',
+          'nameHi': 'ट्रे',
+          'saleUnit': 'TRAY_30',
+          'unitSize': 30,
+          'price': 180,
+          'availableUnits': 4,
+        },
       ],
     });
     expect(a.products.single.localName(true), 'ट्रे');
@@ -62,7 +70,17 @@ void main() {
       'shopName': 'Ram Eggs',
       'status': 'PARTIALLY_RECEIVED',
       'items': [
-        {'id': 1, 'batchId': 1, 'batchCode': 'B1', 'productId': 1, 'productName': 'Tray', 'dispatchedQty': 300, 'receivedQty': 290, 'damagedQty': 10, 'shortQty': 0},
+        {
+          'id': 1,
+          'batchId': 1,
+          'batchCode': 'B1',
+          'productId': 1,
+          'productName': 'Tray',
+          'dispatchedQty': 300,
+          'receivedQty': 290,
+          'damagedQty': 10,
+          'shortQty': 0,
+        },
         {'id': 2, 'batchId': 2, 'batchCode': 'B2', 'productId': 1, 'productName': 'Tray', 'dispatchedQty': 60},
       ],
     });
@@ -89,5 +107,26 @@ void main() {
     expect(isoDate(DateTime(2026, 1, 5)), '2026-01-05');
     expect(mobileRegex.hasMatch('9876543210'), isTrue);
     expect(mobileRegex.hasMatch('5876543210'), isFalse);
+  });
+
+  test('order address gives a clean text and a Google Maps route', () {
+    Order order(Object? address) => Order.fromJson({
+      'id': 1,
+      'orderNo': 'A1',
+      'retailerId': 2,
+      'status': 'CONFIRMED',
+      'paymentMethod': 'COD',
+      'paymentStatus': 'PENDING',
+      'itemsTotal': 1,
+      'deliveryCharge': 0,
+      'grandTotal': 1,
+      'deliveryAddress': address,
+    });
+    final o = order('House 1, Town, 800001 [25.6100000,85.1400000]');
+    expect(o.deliveryAddress, 'House 1, Town, 800001');
+    expect(o.routeUrl.toString(), 'https://www.google.com/maps/dir/?api=1&destination=25.61%2C85.14');
+    final hidden = order('(hidden)');
+    expect(hidden.deliveryAddress, '(hidden)');
+    expect(hidden.routeUrl, isNull);
   });
 }
