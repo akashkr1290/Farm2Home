@@ -8,6 +8,7 @@ deploy/secrets/*
 !deploy/secrets/.gitkeep
 backups/
 .aws-server
+/*.apk
 deploy/web/*
 !deploy/web/.gitkeep
 deploy/certbot/

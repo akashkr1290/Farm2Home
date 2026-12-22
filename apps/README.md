@@ -51,12 +51,11 @@ tracking with delivery code, cancel, notifications, profile.
 ## Build the APKs
 
 ```bash
-make apk                                            # uses https://$DOMAIN/api/v1 from .env
+make apk                                            # for the server of `make aws`, else https://$DOMAIN from .env
 make apk API_BASE=https://eggs.example.com/api/v1   # or give the address
 ```
 
-APKs land in `apps/app/build/app/outputs/flutter-apk/`. Most phones need
-`app-arm64-v8a-release.apk`; older phones `app-armeabi-v7a-release.apk`.
+The result is `Farm2Home.apk` in the project folder; phones from before about 2017 may need `Farm2Home-old-phones.apk`.
 
 ### Testing against the laptop
 
@@ -71,26 +70,11 @@ flutter run --dart-define=API_BASE=https://<laptop-wifi-ip>/api/v1 --dart-define
 `ALLOW_SELF_SIGNED` is ignored in release builds. Release builds always check
 the certificate, so use the real domain with Let's Encrypt (`make ssl`).
 
-## Release signing (before giving APKs to real users)
+## Release signing
 
-Create one upload key and keep it safe outside the repository. Losing it means
-users cannot update the app.
-
-```bash
-keytool -genkey -v -keystore ~/keys/farm2home.jks -keyalg RSA -keysize 2048 -validity 10000 -alias farm2home
-```
-
-Then create `apps/app/android/key.properties` (git-ignored):
-
-```properties
-storePassword=...
-keyPassword=...
-keyAlias=farm2home
-storeFile=/home/akash/keys/farm2home.jks
-```
-
-Without `key.properties` release APKs are signed with the debug key, which is
-fine for testing only.
+`make apk` makes one permanent key in `~/keys` the first time and uses it for every later build. Keep a safe copy of that
+folder outside the laptop: without it the installed app can never be updated. `apps/app/android/key.properties` points to
+the key and is git-ignored.
 
 ## Push notifications (optional)
 

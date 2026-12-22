@@ -63,9 +63,6 @@ test:            ## run backend tests against test-db (start it first with: make
 	cd backend && TEST_DB_URL="$${TEST_DB_URL:-jdbc:mysql://127.0.0.1:3307/edids?useSSL=false&allowPublicKeyRetrieval=true}" mvn -B test
 
 # ---------------------------------------------------------------- mobile apps (need Flutter, see apps/README.md)
-# API address baked into the APKs. Default: DOMAIN from .env
-API_BASE ?= $(shell set -a; [ -f .env ] && . ./.env; echo "https://$${DOMAIN:-localhost}/api/v1")
-FLUTTER_BUILD := flutter build apk --release --split-per-abi --dart-define=API_BASE=$(API_BASE)
 
 apps-get:        ## download Flutter packages for the app
 	cd apps/packages/edids_core && flutter pub get
@@ -76,8 +73,7 @@ apps-check:      ## analyze and unit-test the app
 	cd apps/app && flutter analyze && flutter test
 
 apk:             ## release APKs of the Farm2Home app (all roles)
-	cd apps/app && $(FLUTTER_BUILD)
-	@ls -lh apps/app/build/app/outputs/flutter-apk/*-release.apk
+	API_BASE="$(API_BASE)" ./scripts/build-apk.sh
 
 WEB_BUILD := flutter build web --release --dart-define=API_BASE=/api/v1 --no-web-resources-cdn --no-wasm-dry-run
 
