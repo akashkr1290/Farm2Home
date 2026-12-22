@@ -3,9 +3,9 @@
     "short_name": "Farm2Home",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#E6E9F1",
+    "theme_color": "#B87503",
+    "description": "Fresh farm eggs, delivered from your nearest shop.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
