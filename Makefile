@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: help secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk preview otp
+.PHONY: help update secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk preview otp
 
 help:            ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -33,6 +33,9 @@ ssl:             ## get Let's Encrypt certificate for DOMAIN
 
 deploy:          ## backup + rebuild + restart + health check
 	./scripts/deploy.sh
+
+update:          ## apply new patches from Downloads, rebuild and restart (laptop)
+	./scripts/update.sh
 
 backup:          ## database backup into ./backups
 	./scripts/backup.sh
