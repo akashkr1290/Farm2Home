@@ -1,8 +1,10 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opened from the customer login. Login for owner, farm staff and retailer. Owner and staff use a password
-/// (OTP also works); retailers usually use OTP.
+import '../../screens/password_screens.dart';
+
+/// Opened from the customer login. Login for owner, farm staff and retailer. Everyone starts with a password;
+/// OTP is one tap away.
 class BusinessLoginScreen extends StatefulWidget {
   const BusinessLoginScreen({super.key});
 
@@ -45,7 +47,15 @@ class _BusinessLoginScreenState extends State<BusinessLoginScreen> {
                 key: ValueKey(_role),
                 role: _role,
                 allowPassword: true,
-                passwordFirst: _role != 'RETAILER',
+                passwordFirst: true,
+                // only the owner has an email on the account; shops ask the owner
+                onForgot: _role != 'OWNER'
+                    ? null
+                    : (mobile) => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => ForgotPasswordScreen(role: _role, login: mobile),
+                        ),
+                      ),
                 // the app's home switches to this role's screens under this page
                 onLoggedIn: (_) => Navigator.of(context).maybePop(),
               ),
