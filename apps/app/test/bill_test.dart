@@ -3,15 +3,15 @@ import 'package:farm2home/customer_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Availability _av(int stock) => Availability.fromJson({
-      'serviceable': true,
-      'minOrderValue': 50,
-      'deliveryCharge': 20,
-      'freeDeliveryAbove': 200,
-      'products': [
-        {'productId': 1, 'name': 'Tray', 'saleUnit': 'TRAY_30', 'unitSize': 30, 'price': 180, 'availableUnits': stock},
-        {'productId': 2, 'name': 'Pack 6', 'saleUnit': 'PACK_6', 'unitSize': 6, 'price': 42, 'availableUnits': 10},
-      ],
-    });
+  'serviceable': true,
+  'minOrderValue': 50,
+  'deliveryCharge': 20,
+  'freeDeliveryAbove': 200,
+  'products': [
+    {'productId': 1, 'name': 'Tray', 'saleUnit': 'TRAY_30', 'unitSize': 30, 'price': 180, 'availableUnits': stock},
+    {'productId': 2, 'name': 'Pack 6', 'saleUnit': 'PACK_6', 'unitSize': 6, 'price': 42, 'availableUnits': 10},
+  ],
+});
 
 void main() {
   test('delivery charge, free delivery threshold and minimum order', () {

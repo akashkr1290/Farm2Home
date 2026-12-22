@@ -34,7 +34,8 @@ tracking with delivery code, cancel, notifications, profile.
 
 ## Size budget (NFR-025: 20–30 MB installed)
 
-- No map SDK: location comes from the phone GPS plus a typed address.
+- No Google Maps SDK (it needs a billing account): `flutter_map` with OpenStreetMap is used only to choose a
+  location. The backend sends the tile address (`MAP_TILE_URL`), so the provider can change without a new APK.
 - No state-management or HTTP framework packages: plain `ChangeNotifier` and `package:http`.
 - Release builds use R8 code and resource shrinking and `--split-per-abi`, so each
   phone downloads only its own CPU build. Check the size with

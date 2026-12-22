@@ -1,9 +1,11 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import '../location/location_field.dart';
+import '../location/place.dart';
 
 /// Saved addresses; tap one to deliver there (FR-022).
 class AddressesScreen extends StatelessWidget {
@@ -84,7 +86,7 @@ class AddressesScreen extends StatelessWidget {
   }
 }
 
-/// Add or edit an address. The GPS button stores the exact location used to find the nearest shop.
+/// Add or edit an address. Its map location decides the nearest shop.
 class AddressFormScreen extends StatefulWidget {
   const AddressFormScreen({super.key, this.address});
   final Address? address;
@@ -102,50 +104,18 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
   late final _locality = TextEditingController(text: widget.address?.locality ?? '');
   late final _city = TextEditingController(text: widget.address?.city ?? '');
   late final _pincode = TextEditingController(text: widget.address?.pincode ?? '');
-  late double? _lat = widget.address?.latitude;
-  late double? _lng = widget.address?.longitude;
+  late LatLng? _point = widget.address == null ? null : LatLng(widget.address!.latitude, widget.address!.longitude);
   late bool _default = widget.address?.isDefault ?? false;
-  bool _locating = false;
   bool _saving = false;
-
-  Future<void> _locate() async {
-    setState(() => _locating = true);
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        if (mounted) showSnack(context, context.tr('addr.gpsOff'));
-        await Geolocator.openLocationSettings();
-        return;
-      }
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) perm = await Geolocator.requestPermission();
-      if (perm == LocationPermission.denied || perm == LocationPermission.deniedForever) {
-        if (mounted) showSnack(context, context.tr('addr.gpsDenied'));
-        if (perm == LocationPermission.deniedForever) await Geolocator.openAppSettings();
-        return;
-      }
-      final p = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 20)),
-      );
-      if (mounted) {
-        setState(() {
-          _lat = p.latitude;
-          _lng = p.longitude;
-        });
-      }
-    } catch (e) {
-      if (mounted) showSnack(context, context.tr('addr.gpsFailed'));
-    } finally {
-      if (mounted) setState(() => _locating = false);
-    }
-  }
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    if (_lat == null || _lng == null) {
-      showSnack(context, context.tr('addr.needGps'));
-      return;
-    }
+    final point = _point;
+    if (point == null) return showSnack(context, context.tr('loc.need'));
     setState(() => _saving = true);
+    final near = await confirmNearPincode(context, _pincode.text.trim(), point);
+    if (!mounted) return;
+    if (!near) return setState(() => _saving = false);
     String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
     final a = Address(
       id: widget.address?.id,
@@ -156,8 +126,8 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       locality: opt(_locality),
       city: _city.text.trim(),
       pincode: _pincode.text.trim(),
-      latitude: double.parse(_lat!.toStringAsFixed(7)),
-      longitude: double.parse(_lng!.toStringAsFixed(7)),
+      latitude: double.parse(point.latitude.toStringAsFixed(7)),
+      longitude: double.parse(point.longitude.toStringAsFixed(7)),
       isDefault: _default,
     );
     final saved = await guard(context, () => CustomerScope.of(context).save(a));
@@ -173,7 +143,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final hasGps = _lat != null && _lng != null;
     Widget field(
       TextEditingController c,
       String label, {
@@ -199,23 +168,6 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Card(
-              margin: const EdgeInsets.only(bottom: 16),
-              child: ListTile(
-                leading: Icon(
-                  hasGps ? Icons.my_location : Icons.location_searching,
-                  color: hasGps ? Colors.green.shade700 : Theme.of(context).colorScheme.error,
-                ),
-                title: Text(context.tr(hasGps ? 'addr.gpsSaved' : 'addr.useGps')),
-                subtitle: hasGps
-                    ? Text('${_lat!.toStringAsFixed(5)}, ${_lng!.toStringAsFixed(5)}')
-                    : Text(context.tr('addr.gpsHint')),
-                trailing: _locating
-                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.gps_fixed),
-                onTap: _locating ? null : _locate,
-              ),
-            ),
             field(_line1, 'addr.line1', validator: _req),
             field(_line2, 'addr.line2'),
             field(_landmark, 'addr.landmark', max: 100),
@@ -228,6 +180,12 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
               type: TextInputType.number,
               fmt: [FilteringTextInputFormatter.digitsOnly],
               validator: (v) => pincodeRegex.hasMatch(v ?? '') ? null : context.tr('addr.pincodeInvalid'),
+            ),
+            LocationField(
+              value: _point,
+              pincode: _pincode,
+              gpsLabel: context.tr('addr.useGps'),
+              onChanged: (p) => setState(() => _point = p),
             ),
             field(_label, 'addr.label', max: 30),
             SwitchListTile(

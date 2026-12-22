@@ -1,9 +1,11 @@
 import 'package:edids_core/edids_core.dart';
+import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../location/location_field.dart';
+import '../../location/place.dart';
 import '../common/form_fields.dart';
-import '../common/gps.dart';
 
 /// Retail shops: add, edit, activate/deactivate, service areas and logins (FR-001..FR-004).
 class RetailersScreen extends StatefulWidget {
@@ -146,8 +148,7 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
   late final _mobile = TextEditingController(text: r?.contactMobile);
   late final _address = TextEditingController(text: r?.address);
   late final _pincode = TextEditingController(text: r?.pincode);
-  late final _lat = TextEditingController(text: r?.latitude.toString());
-  late final _lng = TextEditingController(text: r?.longitude.toString());
+  late LatLng? _point = r == null ? null : LatLng(r!.latitude, r!.longitude);
   late final _radius = TextEditingController(text: (r?.serviceRadiusKm ?? 3).toString());
   late TimeOfDay _open = _parse(r?.openingTime) ?? const TimeOfDay(hour: 7, minute: 0);
   late TimeOfDay _close = _parse(r?.closingTime) ?? const TimeOfDay(hour: 21, minute: 0);
@@ -162,27 +163,22 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
 
   static String _fmt(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
 
-  Future<void> _gps() async {
-    final p = await currentPosition(context);
-    if (p != null && mounted) {
-      setState(() {
-        _lat.text = p.latitude.toStringAsFixed(7);
-        _lng.text = p.longitude.toStringAsFixed(7);
-      });
-    }
-  }
-
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    final point = _point;
+    if (point == null) return showSnack(context, context.tr('loc.need'));
     setState(() => _saving = true);
+    final near = await confirmNearPincode(context, _pincode.text.trim(), point);
+    if (!mounted) return;
+    if (!near) return setState(() => _saving = false);
     final body = {
       'shopName': _shop.text.trim(),
       'contactPerson': _person.text.trim(),
       'contactMobile': _mobile.text.trim(),
       'address': _address.text.trim(),
       'pincode': _pincode.text.trim(),
-      'latitude': double.parse(_lat.text.trim()),
-      'longitude': double.parse(_lng.text.trim()),
+      'latitude': double.parse(point.latitude.toStringAsFixed(7)),
+      'longitude': double.parse(point.longitude.toStringAsFixed(7)),
       'serviceRadiusKm': double.parse(_radius.text.trim()),
       'openingTime': _fmt(_open),
       'closingTime': _fmt(_close),
@@ -213,11 +209,6 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
     }
   }
 
-  String? _coord(String v, double limit) {
-    final d = double.tryParse(v);
-    return d == null || d.abs() > limit ? context.tr('ret.coordInvalid') : null;
-  }
-
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.tr(r == null ? 'ret.add' : 'ret.edit'))),
@@ -245,14 +236,11 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
             maxLength: 6,
             validator: (v) => pincodeRegex.hasMatch(v) ? null : context.tr('addr.pincodeInvalid'),
           ),
-          OutlinedButton.icon(onPressed: _gps, icon: const Icon(Icons.my_location), label: Text(context.tr('ret.gps'))),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: Field(_lat, 'ret.lat', required: true, decimal: true, validator: (v) => _coord(v, 90))),
-              const SizedBox(width: 8),
-              Expanded(child: Field(_lng, 'ret.lng', required: true, decimal: true, validator: (v) => _coord(v, 180))),
-            ],
+          LocationField(
+            value: _point,
+            pincode: _pincode,
+            gpsLabel: context.tr('ret.gps'),
+            onChanged: (p) => setState(() => _point = p),
           ),
           Field(
             _radius,
