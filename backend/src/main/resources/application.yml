@@ -76,6 +76,11 @@ edids:
       auth-key: ${MSG91_AUTH_KEY:}
       otp-template-id: ${MSG91_OTP_TEMPLATE_ID:}
       alert-template-id: ${MSG91_ALERT_TEMPLATE_ID:}
+  email:
+    from: ${EMAIL_FROM:}
+    from-name: ${EMAIL_FROM_NAME:Farm2Home}
+    brevo:
+      api-key: ${BREVO_API_KEY:}
   fcm:
     project-id: ${FCM_PROJECT_ID:}
     credentials-file: ${FCM_CREDENTIALS_FILE:}
@@ -86,6 +91,7 @@ edids:
   bootstrap:
     owner-mobile: ${OWNER_MOBILE:}
     owner-password: ${OWNER_PASSWORD:}
+    owner-email: ${OWNER_EMAIL:}
     owner-name: ${OWNER_NAME:Farm Owner}
 
 logging:

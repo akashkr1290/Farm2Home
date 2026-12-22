@@ -80,5 +80,5 @@ preview:         ## open the app in the browser: http://localhost:8081/
 	@echo "Farm2Home app: http://localhost:8081/"
 	@echo "OTP codes: make otp"
 
-otp:             ## show the latest OTP codes (dev SMS provider writes them to the log)
-	@$(COMPOSE) logs --tail=500 backend | grep -o 'OTP for [0-9]* is [0-9]*' | tail -5
+otp:             ## show the latest OTP codes (testing: they are written to the log)
+	@$(COMPOSE) logs --tail=500 backend | grep -o 'OTP for [^ ]* is [0-9]*' | tail -5

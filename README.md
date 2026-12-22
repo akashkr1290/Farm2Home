@@ -107,6 +107,8 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 | `MYSQL_ROOT_PASSWORD`, `DB_USER`, `DB_PASSWORD` | Database |
 | `JWT_SECRET` | Token signing key (64 random chars) |
 | `OWNER_MOBILE`, `OWNER_PASSWORD` | First owner login |
+| `BREVO_API_KEY`, `EMAIL_FROM`, `EMAIL_FROM_NAME` | Email codes for registration and forgotten passwords; the sender must be verified in Brevo |
+| `OWNER_EMAIL` | Lets the owner reset a forgotten password |
 | `SMS_PROVIDER=msg91`, `MSG91_*` | OTP and fallback SMS (DLT-approved templates) |
 | `FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE` | Push notifications |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online payments |
@@ -170,6 +172,7 @@ Full schema: Swagger UI when `API_DOCS_ENABLED=true`.
 
 ## 10. Security checklist before go-live
 
+- [ ] `BREVO_API_KEY` and `EMAIL_FROM` set, test email received
 - [ ] `SMS_PROVIDER=msg91` (not `log`), DLT templates approved
 - [ ] Razorpay **live** keys and webhook secret set; test one ₹1 payment and refund
 - [ ] `API_DOCS_ENABLED=false`
