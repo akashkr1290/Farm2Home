@@ -17,6 +17,7 @@ class LoginForm extends StatefulWidget {
     this.allowPassword = false,
     this.passwordFirst = false,
     this.onLoggedIn,
+    this.onForgot,
   });
 
   final String role;
@@ -25,6 +26,9 @@ class LoginForm extends StatefulWidget {
   /// Opens with the password field; OTP stays one tap away.
   final bool passwordFirst;
   final void Function(bool newUser)? onLoggedIn;
+
+  /// Shows "Forgot password?"; gets the mobile number typed so far.
+  final void Function(String mobile)? onForgot;
 
   @override
   State<LoginForm> createState() => _LoginFormState();
@@ -174,6 +178,11 @@ class _LoginFormState extends State<LoginForm> {
                 ),
               ),
             ],
+          ),
+        if (_usePassword && widget.onForgot != null)
+          TextButton(
+            onPressed: _busy ? null : () => widget.onForgot!(_mobile.text),
+            child: Text(context.tr('login.forgot')),
           ),
         if (widget.allowPassword)
           TextButton(

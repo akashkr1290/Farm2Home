@@ -155,11 +155,29 @@ class ApiClient {
     return t['newUser'] == true;
   }
 
-  Future<void> passwordLogin(String mobile, String role, String password) async {
+  /// [login] is a mobile number or a confirmed email.
+  Future<void> passwordLogin(String login, String role, String password) async {
     final t =
-        await post('/auth/login', body: {'mobile': mobile, 'role': role, 'password': password}) as Map<String, dynamic>;
+        await post('/auth/login', body: {'login': login, 'role': role, 'password': password}) as Map<String, dynamic>;
     await sessions.save(Session.fromTokens(t));
   }
+
+  /// Whether the server can send codes by SMS; email always works.
+  Future<bool> smsCodesOffered() async => (await get('/auth/options') as Map<String, dynamic>)['sms'] == true;
+
+  /// Sends a code; [confirmRegistration] then creates the account.
+  Future<void> register(Map<String, Object?> details) => post('/auth/register', body: details);
+
+  Future<void> confirmRegistration(String destination, String code) async {
+    final t = await post('/auth/register/verify', body: {'destination': destination, 'otp': code});
+    await sessions.save(Session.fromTokens(t as Map<String, dynamic>));
+  }
+
+  Future<void> forgotPassword(String login, String role) =>
+      post('/auth/password/forgot', body: {'login': login, 'role': role});
+
+  Future<void> resetPassword(String login, String role, String code, String newPassword) =>
+      post('/auth/password/reset', body: {'login': login, 'role': role, 'otp': code, 'newPassword': newPassword});
 
   /// Extra clean-up on logout, e.g. dropping the push token.
   Future<void> Function()? beforeLogout;

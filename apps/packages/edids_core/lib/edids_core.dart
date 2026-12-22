@@ -17,6 +17,7 @@ export 'src/ui/app_scope.dart';
 export 'src/ui/bootstrap.dart';
 export 'src/ui/format.dart';
 export 'src/ui/soft.dart';
+export 'src/ui/soft_field.dart';
 export 'src/ui/theme.dart';
 export 'src/ui/widgets.dart';
 export 'src/ui/login_form.dart';
