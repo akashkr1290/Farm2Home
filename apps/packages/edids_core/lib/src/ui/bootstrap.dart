@@ -5,6 +5,7 @@ import '../i18n/locale_controller.dart';
 import '../offline_cache.dart';
 import '../session.dart';
 import 'app_scope.dart';
+import 'soft.dart';
 
 /// Everything an app needs before the first screen: saved login, language, cache.
 class AppServices {
@@ -59,7 +60,7 @@ class EdidsApp extends StatelessWidget {
         locale: services.locale.locale,
         supportedLocales: const [Locale('hi', 'IN'), Locale('en', 'IN')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        builder: (context, navigator) => wrap?.call(context, navigator!) ?? navigator!,
+        builder: (context, navigator) => PhoneFrame(child: wrap?.call(context, navigator!) ?? navigator!),
         home: home,
       ),
     ),
