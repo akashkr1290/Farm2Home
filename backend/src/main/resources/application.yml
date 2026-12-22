@@ -81,6 +81,14 @@ edids:
     from-name: ${EMAIL_FROM_NAME:Farm2Home}
     brevo:
       api-key: ${BREVO_API_KEY:}
+  geo:
+    search-url: ${GEO_SEARCH_URL:https://nominatim.openstreetmap.org}
+    user-agent: ${GEO_USER_AGENT:Farm2Home/1.0}
+    tile-url: ${MAP_TILE_URL:}  # empty = OpenStreetMap
+    attribution: ${MAP_ATTRIBUTION:© OpenStreetMap contributors}
+    # the map opens here (Nawada, Bihar) until a place is searched
+    center-latitude: 24.8867
+    center-longitude: 85.5436
   fcm:
     project-id: ${FCM_PROJECT_ID:}
     credentials-file: ${FCM_CREDENTIALS_FILE:}

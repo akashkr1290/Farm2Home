@@ -111,6 +111,7 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 | `OWNER_EMAIL` | Lets the owner reset a forgotten password |
 | `SMS_PROVIDER=msg91`, `MSG91_*` | OTP and fallback SMS (DLT-approved templates) |
 | `FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE` | Push notifications |
+| `MAP_TILE_URL`, `MAP_ATTRIBUTION`, `GEO_SEARCH_URL`, `GEO_USER_AGENT` | Map pictures and place search. Default: the free OpenStreetMap servers, fine for light use; use a paid provider when traffic grows |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online payments |
 | `API_DOCS_ENABLED` | Swagger UI on/off (keep `false` in production) |
 

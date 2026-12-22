@@ -56,6 +56,10 @@ services:
       RAZORPAY_KEY_ID: ${RAZORPAY_KEY_ID:-}
       RAZORPAY_KEY_SECRET: ${RAZORPAY_KEY_SECRET:-}
       RAZORPAY_WEBHOOK_SECRET: ${RAZORPAY_WEBHOOK_SECRET:-}
+      MAP_TILE_URL: ${MAP_TILE_URL:-}
+      MAP_ATTRIBUTION: ${MAP_ATTRIBUTION:-© OpenStreetMap contributors}
+      GEO_SEARCH_URL: ${GEO_SEARCH_URL:-https://nominatim.openstreetmap.org}
+      GEO_USER_AGENT: ${GEO_USER_AGENT:-Farm2Home/1.0}
       API_DOCS_ENABLED: ${API_DOCS_ENABLED:-false}
       JAVA_OPTS: -XX:MaxRAMPercentage=70 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError
     volumes:
