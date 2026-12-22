@@ -7,6 +7,9 @@ backend/target/
 deploy/secrets/*
 !deploy/secrets/.gitkeep
 backups/
+.aws-server
+deploy/web/*
+!deploy/web/.gitkeep
 deploy/certbot/
 # IDE
 .idea/

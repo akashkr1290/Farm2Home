@@ -82,6 +82,7 @@ services:
     volumes:
       - ./deploy/certbot/conf:/etc/letsencrypt
       - ./deploy/certbot/www:/var/www/certbot:ro
+      - ./deploy/web:/usr/share/nginx/web:ro
     networks: [internal]
     deploy:
       resources:
