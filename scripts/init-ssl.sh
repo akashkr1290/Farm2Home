@@ -11,8 +11,9 @@ if [[ -f "$LIVE/fullchain.pem" && ! -f "$LIVE/.self-signed" ]]; then
 fi
 
 docker compose up -d nginx
-# Move the temporary self-signed certificate aside so certbot can create the real one.
-docker compose exec -T -e D="${DOMAIN}" nginx sh -c 'mv "/etc/letsencrypt/live/$D" "/etc/letsencrypt/selfsigned-$D-$(date +%s)"'
+# Move the temporary self-signed certificate aside so certbot can create the real one
+# (it is already gone when an earlier attempt failed).
+docker compose exec -T -e D="${DOMAIN}" nginx sh -c '[ ! -d "/etc/letsencrypt/live/$D" ] || mv "/etc/letsencrypt/live/$D" "/etc/letsencrypt/selfsigned-$D-$(date +%s)"'
 docker compose run --rm --entrypoint certbot certbot certonly --webroot -w /var/www/certbot \
   -d "${DOMAIN}" --email "${LETSENCRYPT_EMAIL}" --agree-tos --no-eff-email --non-interactive
 docker compose exec -T nginx nginx -s reload

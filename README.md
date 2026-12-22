@@ -46,6 +46,20 @@ sudo make health                        # {"status":"UP"}
 
 The first owner account is created automatically from `OWNER_MOBILE` / `OWNER_PASSWORD`.
 
+### Shortcut: AWS EC2 from the laptop
+
+Start an Ubuntu 24.04 server (`t3.small` or larger, 20 GB disk, ports 22/80/443 open) with an Elastic IP and a key
+pair named `farm2home`. Leave the downloaded `farm2home.pem` in the Windows Downloads folder and run:
+
+```bash
+make aws IP=1.2.3.4                     # first time; add APP_DOMAIN=yourfarm.in when you own a domain
+make aws                                # every later update
+```
+
+It installs Docker, creates new passwords on the server, copies the email settings from the laptop's `.env`, starts
+everything, gets the HTTPS certificate and serves the app at `https://DOMAIN/`. Without a domain it uses the free
+address `1-2-3-4.sslip.io`. Laptop test data is not copied.
+
 ## 3. Daily operations
 
 ```bash

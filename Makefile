@@ -2,7 +2,7 @@
 SHELL := /bin/bash
 COMPOSE := docker compose
 
-.PHONY: help update secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk preview otp
+.PHONY: help update aws secrets build up down restart logs ps ssl deploy backup restore test test-db monitoring shell-db health apps-get apps-check apk preview otp
 
 help:            ## show this help
 	@grep -E '^[a-z-]+:.*##' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-12s %s\n", $$1, $$2}'
@@ -36,6 +36,10 @@ deploy:          ## backup + rebuild + restart + health check
 
 update:          ## apply new patches from Downloads, rebuild and restart (laptop)
 	./scripts/update.sh
+
+aws:             ## put the app on the AWS server: make aws IP=1.2.3.4 (later just: make aws)
+	cd apps/app && $(WEB_BUILD)
+	IP="$(IP)" KEY="$(KEY)" APP_DOMAIN="$(APP_DOMAIN)" ./scripts/aws-deploy.sh
 
 backup:          ## database backup into ./backups
 	./scripts/backup.sh
