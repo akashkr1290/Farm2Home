@@ -40,6 +40,14 @@ public class AuthService {
                 FROM users WHERE mobile = ? AND role = ?""").params(mobile, role).query(UserRow.class).optional();
     }
 
+    /** Finds an account by mobile number or by its confirmed email. */
+    private Optional<UserRow> findByLogin(String login, String role) {
+        if (!login.contains("@")) return find(login.trim(), role);
+        return db.sql("""
+                SELECT id, role, full_name, retailer_id, status, password_hash, failed_login_count, locked_until
+                FROM users WHERE login_email = ? AND role = ?""").params(AccountService.normalize(login), role).query(UserRow.class).optional();
+    }
+
     @Transactional
     public void sendOtp(AuthDtos.OtpSend req) {
         if (!"CUSTOMER".equals(req.role())) {
@@ -89,10 +97,9 @@ public class AuthService {
 
     @Transactional(noRollbackFor = ApiException.class)
     public AuthDtos.Tokens passwordLogin(AuthDtos.PasswordLogin req) {
-        if ("CUSTOMER".equals(req.role())) throw ApiException.badRequest("Customers log in with OTP");
-        UserRow u = find(req.mobile(), req.role()).orElse(null);
+        UserRow u = findByLogin(req.login(), req.role()).orElse(null);
         if (u == null || u.passwordHash() == null) {
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Mobile number or password is wrong");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Mobile / email or password is wrong");
         }
         if (u.lockedUntil() != null && u.lockedUntil().isAfter(LocalDateTime.now())) {
             throw new ApiException(HttpStatus.LOCKED, "ACCOUNT_LOCKED", "Account locked for " + LOCK_MINUTES + " minutes after failed attempts");
@@ -102,7 +109,7 @@ public class AuthService {
             int n = u.failedLoginCount() + 1;
             db.sql("UPDATE users SET failed_login_count = ?, locked_until = IF(? >= ?, NOW(3) + INTERVAL ? MINUTE, NULL) WHERE id = ?")
                     .params(n >= MAX_FAILED_LOGINS ? 0 : n, n, MAX_FAILED_LOGINS, LOCK_MINUTES, u.id()).update();
-            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Mobile number or password is wrong");
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "Mobile / email or password is wrong");
         }
         db.sql("UPDATE users SET failed_login_count = 0, locked_until = NULL WHERE id = ?").param(u.id()).update();
         return issue(u, false);
@@ -134,7 +141,7 @@ public class AuthService {
         }
     }
 
-    private AuthDtos.Tokens issue(UserRow u, boolean isNew) {
+    AuthDtos.Tokens issue(UserRow u, boolean isNew) {
         AuthUser au = new AuthUser(u.id(), u.role(), u.retailerId());
         byte[] raw = new byte[32];
         random.nextBytes(raw);
@@ -146,7 +153,7 @@ public class AuthService {
                 u.retailerId(), u.fullName(), isNew);
     }
 
-    private static ApiException rateLimited(String msg) {
+    static ApiException rateLimited(String msg) {
         return new ApiException(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", msg);
     }
 

@@ -34,13 +34,14 @@ public class CustomerController {
 
     @GetMapping("/profile")
     public Map<String, Object> profile() {
-        return db.sql("SELECT id, full_name AS fullName, mobile, email, preferred_language AS preferredLanguage FROM users WHERE id = ?")
+        return db.sql("SELECT id, full_name AS fullName, mobile, email, email_verified AS emailVerified, preferred_language AS preferredLanguage FROM users WHERE id = ?")
                 .param(AuthUser.current().id()).query().singleRow();
     }
 
+    /** A confirmed email is used to log in and to reset the password, so it is not changed here. */
     @PutMapping("/profile")
     public Map<String, Object> update(@Valid @RequestBody ProfileReq r) {
-        db.sql("UPDATE users SET full_name = ?, email = ?, preferred_language = COALESCE(?, preferred_language) WHERE id = ?")
+        db.sql("UPDATE users SET full_name = ?, email = IF(email_verified, email, ?), preferred_language = COALESCE(?, preferred_language) WHERE id = ?")
                 .params(r.fullName().trim(), r.email(), r.preferredLanguage(), AuthUser.current().id()).update();
         return profile();
     }

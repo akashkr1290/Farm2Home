@@ -40,6 +40,84 @@ class AuthTests extends IntegrationTestBase {
         get("/api/v1/admin/dashboard", ownerToken, 200);
     }
 
+    private String account(String m, String email) {
+        return "{\"fullName\":\"Ravi\",\"mobile\":\"%s\",\"email\":\"%s\",\"password\":\"first-pass-1\",\"language\":\"en\"}".formatted(m, email);
+    }
+
+    private void knownCode(String email, String purpose) throws Exception {
+        db.sql("UPDATE account_otps SET otp_hash = ? WHERE destination = ? AND purpose = ?")
+                .params(sha(email + ":" + purpose + ":123456"), email, purpose).update();
+    }
+
+    private JsonNode register(String m, String email) throws Exception {
+        json(post("/api/v1/auth/register"), null, account(m, email), 200);
+        knownCode(email, "REGISTER");
+        return json(post("/api/v1/auth/register/verify"), null, "{\"destination\":\"%s\",\"otp\":\"123456\"}".formatted(email), 200);
+    }
+
+    private JsonNode login(String login, String password, int status) throws Exception {
+        return json(post("/api/v1/auth/login"), null,
+                "{\"login\":\"%s\",\"role\":\"CUSTOMER\",\"password\":\"%s\"}".formatted(login, password), status);
+    }
+
+    @Test
+    void customerRegistersWithEmailCodeAndSignsInWithMobileOrEmail() throws Exception {
+        String m = mobile(), email = "ravi" + m + "@example.com";
+        json(post("/api/v1/auth/register"), null, account(m, "Ravi" + m + "@Example.com"), 200);
+        json(post("/api/v1/auth/register"), null, account(m, email), 429); // resend inside 30 s
+        login(m, "first-pass-1", 401); // no account before the code is confirmed
+        knownCode(email, "REGISTER");
+        String verify = "{\"destination\":\"%s\",\"otp\":\"%s\"}";
+        json(post("/api/v1/auth/register/verify"), null, verify.formatted(email, "000000"), 422);
+        JsonNode t = json(post("/api/v1/auth/register/verify"), null, verify.formatted(email, "123456"), 200);
+        assertThat(t.get("newUser").asBoolean()).isTrue();
+        assertThat(t.get("fullName").asText()).isEqualTo("Ravi");
+        json(post("/api/v1/auth/register/verify"), null, verify.formatted(email, "123456"), 422); // used once
+
+        login(m, "first-pass-1", 200);
+        login(email.toUpperCase(), "first-pass-1", 200);
+        login(m, "wrong-pass-1", 401);
+        json(post("/api/v1/auth/register"), null, account(m, "x" + email), 409);
+        json(post("/api/v1/auth/register"), null, account(mobile(), email), 409);
+        // the confirmed email cannot be swapped from the profile
+        String token = t.get("accessToken").asText();
+        JsonNode p = json(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/customer/profile"), token,
+                "{\"fullName\":\"Ravi K\",\"email\":\"other@example.com\"}", 200);
+        assertThat(p.get("email").asText()).isEqualToIgnoringCase(email);
+    }
+
+    @Test
+    void wrongCodesAreLimitedAndSmsIsRefusedWithoutProvider() throws Exception {
+        String m = mobile(), email = "a" + m + "@example.com";
+        json(post("/api/v1/auth/register"), null, account(m, email), 200);
+        knownCode(email, "REGISTER");
+        String bad = "{\"destination\":\"%s\",\"otp\":\"000000\"}".formatted(email);
+        for (int i = 0; i < 3; i++) json(post("/api/v1/auth/register/verify"), null, bad, 422);
+        json(post("/api/v1/auth/register/verify"), null, bad.replace("000000", "123456"), 429);
+        assertThat(get("/api/v1/auth/options", null, 200).get("sms").asBoolean()).isFalse();
+        json(post("/api/v1/auth/register"), null,
+                "{\"fullName\":\"Ravi\",\"mobile\":\"%s\",\"password\":\"first-pass-1\",\"channel\":\"SMS\"}".formatted(mobile()), 422);
+        json(post("/api/v1/auth/register"), null,
+                "{\"fullName\":\"Ravi\",\"mobile\":\"%s\",\"password\":\"first-pass-1\"}".formatted(mobile()), 400);
+    }
+
+    @Test
+    void forgottenPasswordIsResetWithEmailCode() throws Exception {
+        String m = mobile(), email = "b" + m + "@example.com";
+        String refresh = register(m, email).get("refreshToken").asText();
+        String forgot = "{\"login\":\"%s\",\"role\":\"CUSTOMER\"}";
+        json(post("/api/v1/auth/password/forgot"), null, forgot.formatted(mobile()), 200); // unknown account: same answer
+        json(post("/api/v1/auth/password/forgot"), null, forgot.formatted(m), 200);
+        knownCode(email, "RESET");
+        String reset = "{\"login\":\"%s\",\"role\":\"CUSTOMER\",\"otp\":\"%s\",\"newPassword\":\"second-pass-2\"}";
+        json(post("/api/v1/auth/password/reset"), null, reset.formatted(mobile(), "123456"), 422);
+        json(post("/api/v1/auth/password/reset"), null, reset.formatted(m, "000000"), 422);
+        json(post("/api/v1/auth/password/reset"), null, reset.formatted(m, "123456"), 204);
+        login(m, "first-pass-1", 401);
+        login(m, "second-pass-2", 200);
+        json(post("/api/v1/auth/refresh"), null, "{\"refreshToken\":\"%s\"}".formatted(refresh), 401); // old phone logged out
+    }
+
     static String sha(String s) throws Exception {
         return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.UTF_8)));
     }

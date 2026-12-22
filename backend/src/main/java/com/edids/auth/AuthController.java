@@ -10,12 +10,43 @@ import java.util.Map;
 @RequestMapping("/api/v1/auth")
 public class AuthController {
     private final AuthService auth;
+    private final AccountService accounts;
 
-    public AuthController(AuthService auth) { this.auth = auth; }
+    public AuthController(AuthService auth, AccountService accounts) { this.auth = auth; this.accounts = accounts; }
+
+    /** What the login screens can offer. */
+    @GetMapping("/options")
+    public Map<String, Object> options() { return Map.of("sms", accounts.smsEnabled()); }
 
     @PostMapping("/otp/send")
     public Map<String, Object> send(@Valid @RequestBody AuthDtos.OtpSend req) {
         auth.sendOtp(req);
+        return sent();
+    }
+
+    /** Sends the code; the account is created by /register/verify. */
+    @PostMapping("/register")
+    public Map<String, Object> register(@Valid @RequestBody AuthDtos.Register req) {
+        accounts.register(req);
+        return sent();
+    }
+
+    @PostMapping("/register/verify")
+    public AuthDtos.Tokens confirm(@Valid @RequestBody AuthDtos.RegisterVerify req) { return accounts.confirmRegistration(req); }
+
+    @PostMapping("/password/forgot")
+    public Map<String, Object> forgot(@Valid @RequestBody AuthDtos.ForgotPassword req) {
+        accounts.forgotPassword(req);
+        return sent();
+    }
+
+    @PostMapping("/password/reset")
+    public ResponseEntity<Void> reset(@Valid @RequestBody AuthDtos.ResetPassword req) {
+        accounts.resetPassword(req);
+        return ResponseEntity.noContent().build();
+    }
+
+    private static Map<String, Object> sent() {
         return Map.of("sent", true, "expiresInSeconds", AuthService.OTP_TTL_MIN * 60, "resendAfterSeconds", AuthService.OTP_RESEND_SEC);
     }
 
