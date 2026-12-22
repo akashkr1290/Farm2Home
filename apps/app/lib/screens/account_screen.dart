@@ -93,6 +93,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   final _name = TextEditingController();
   final _email = TextEditingController();
   String? _mobile;
+  bool _emailVerified = false;
   bool _loading = true;
   bool _saving = false;
 
@@ -109,6 +110,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _name.text = asStr(j['fullName']) ?? '';
       _email.text = asStr(j['email']) ?? '';
       _mobile = asStr(j['mobile']);
+      _emailVerified = asBool(j['emailVerified']);
     }
     setState(() => _loading = false);
   }
@@ -168,6 +170,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 TextFormField(
                   controller: _email,
+                  // a confirmed email is used to sign in, so it stays as it is
+                  readOnly: _emailVerified,
                   maxLength: 120,
                   keyboardType: TextInputType.emailAddress,
                   decoration: InputDecoration(labelText: context.tr('account.email')),
