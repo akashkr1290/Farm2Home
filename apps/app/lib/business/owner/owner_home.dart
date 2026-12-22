@@ -31,14 +31,14 @@ class _OwnerHomeState extends State<OwnerHome> {
     ];
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.dashboard_outlined), label: context.tr('owner.tab.home')),
-          NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), label: context.tr('owner.tab.orders')),
-          NavigationDestination(icon: const Icon(Icons.inventory_2_outlined), label: context.tr('owner.tab.stock')),
-          NavigationDestination(icon: const Icon(Icons.menu), label: context.tr('owner.tab.more')),
+      bottomNavigationBar: SoftNavBar(
+        index: _tab,
+        onTap: (i) => setState(() => _tab = i),
+        items: [
+          (Icons.dashboard_outlined, context.tr('owner.tab.home')),
+          (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
+          (Icons.inventory_2_outlined, context.tr('owner.tab.stock')),
+          (Icons.menu, context.tr('owner.tab.more')),
         ],
       ),
     );

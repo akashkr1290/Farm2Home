@@ -244,6 +244,16 @@ const Map<String, String> businessEn = {
   'role.RETAILER': 'Shop',
   'role.CUSTOMER': 'Customer',
   'role.SYSTEM': 'System',
+  'quick.title': 'Quick actions',
+  'quick.dispatch': 'Send stock',
+  'quick.products': 'Eggs & prices',
+  'quick.shops': 'Shops',
+  'quick.payments': 'Payments',
+  'quick.reports': 'Reports',
+  'quick.customers': 'Customers',
+  'quick.settings': 'Settings',
+  'quick.batches': 'Farm stock',
+  'dash.ordersToday': '{n} orders today',
 };
 
 const Map<String, String> businessHi = {
@@ -491,4 +501,14 @@ const Map<String, String> businessHi = {
   'role.RETAILER': 'दुकान',
   'role.CUSTOMER': 'ग्राहक',
   'role.SYSTEM': 'सिस्टम',
+  'quick.title': 'झटपट काम',
+  'quick.dispatch': 'स्टॉक भेजें',
+  'quick.products': 'अंडे और दाम',
+  'quick.shops': 'दुकानें',
+  'quick.payments': 'पेमेंट',
+  'quick.reports': 'रिपोर्ट',
+  'quick.customers': 'ग्राहक',
+  'quick.settings': 'सेटिंग',
+  'quick.batches': 'फ़ार्म स्टॉक',
+  'dash.ordersToday': 'आज {n} ऑर्डर',
 };

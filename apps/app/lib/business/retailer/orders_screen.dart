@@ -48,8 +48,10 @@ class _RetailerOrdersScreenState extends State<RetailerOrdersScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(context.tr('owner.tab.orders')),
+    appBar: SoftHeader(
+      icon: Icons.storefront,
+      title: context.sessions.current!.fullName ?? context.tr('role.RETAILER'),
+      subtitle: context.tr('role.RETAILER'),
       actions: [
         NotificationBell(
           onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),

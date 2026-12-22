@@ -28,14 +28,14 @@ class _RetailerHomeState extends State<RetailerHome> {
     ];
     return Scaffold(
       body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(icon: const Icon(Icons.receipt_long_outlined), label: context.tr('owner.tab.orders')),
-          NavigationDestination(icon: const Icon(Icons.inventory_2_outlined), label: context.tr('rt.stock')),
-          NavigationDestination(icon: const Icon(Icons.local_shipping_outlined), label: context.tr('rt.receive')),
-          NavigationDestination(icon: const Icon(Icons.menu), label: context.tr('owner.tab.more')),
+      bottomNavigationBar: SoftNavBar(
+        index: _tab,
+        onTap: (i) => setState(() => _tab = i),
+        items: [
+          (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
+          (Icons.inventory_2_outlined, context.tr('rt.stock')),
+          (Icons.local_shipping_outlined, context.tr('rt.receive')),
+          (Icons.menu, context.tr('owner.tab.more')),
         ],
       ),
     );
