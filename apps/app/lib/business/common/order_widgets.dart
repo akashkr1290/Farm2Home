@@ -68,15 +68,26 @@ class OrderInfo extends StatelessWidget {
               InfoRow(context.tr('ord.placedAt'), dateTimeText(o.confirmedAt)),
               if (o.deliveredAt != null) InfoRow(context.tr('status.DELIVERED'), dateTimeText(o.deliveredAt)),
               if (o.cancelReason != null) InfoRow(context.tr('reason'), o.cancelReason!),
-              if (o.customerMobile != null && !o.customerMobile!.contains('*'))
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: OutlinedButton.icon(
-                    icon: const Icon(Icons.call),
-                    label: Text('${context.tr('call')} ${o.customerMobile}'),
-                    onPressed: () => launchUrl(Uri(scheme: 'tel', path: o.customerMobile)),
-                  ),
-                ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (o.routeUrl != null)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.directions),
+                      label: Text(context.tr('ord.route')),
+                      onPressed: () =>
+                          attempt(context, () => launchUrl(o.routeUrl!, mode: LaunchMode.externalApplication)),
+                    ),
+                  if (o.customerMobile != null && !o.customerMobile!.contains('*'))
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.call),
+                      label: Text('${context.tr('call')} ${o.customerMobile}'),
+                      onPressed: () => launchUrl(Uri(scheme: 'tel', path: o.customerMobile)),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
