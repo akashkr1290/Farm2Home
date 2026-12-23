@@ -23,7 +23,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 /** Acceptance tests AT-01..AT-16 from SRS Section 16.2. */
 class AcceptanceTests extends IntegrationTestBase {
 
-    static final double LAT = 25.6, LNG = 85.1;
+    // every test gets its own place on the map, so shops of other tests are never near
+    final double LAT = ThreadLocalRandom.current().nextInt(-6000, 6000) / 100.0, LNG = ThreadLocalRandom.current().nextInt(-17000, 17000) / 100.0;
 
     @Autowired InventoryService inventory;
 
@@ -165,7 +166,7 @@ class AcceptanceTests extends IntegrationTestBase {
         long p = product("Iso", 6);
         batch(p, 100, LocalDate.now().plusDays(10));
         long a = retailer(pin, LAT, LNG);
-        long b = retailer(pincode(), LAT, LNG);
+        long b = retailer(pincode(), LAT + 1, LNG);
         stockShop(a, p, 100);
         Customer c = customer(pin, LAT, LNG);
         long orderId = om.readTree(order(c, p, 10, "COD").getResponse().getContentAsString()).get("id").asLong();

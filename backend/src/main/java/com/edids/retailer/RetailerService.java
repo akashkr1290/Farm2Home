@@ -33,16 +33,18 @@ public class RetailerService {
                               @NotBlank @Size(max = 100) String contactPerson,
                               @NotBlank @Pattern(regexp = "^[6-9][0-9]{9}$") String contactMobile,
                               @NotBlank @Size(max = 300) String address,
-                              @NotBlank @Pattern(regexp = "^[0-9]{6}$") String pincode,
+                              @Pattern(regexp = "^([0-9]{6})?$") String pincode,
                               @NotNull @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
                               @NotNull @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude,
                               @NotNull @DecimalMin("0.5") @DecimalMax("25") BigDecimal serviceRadiusKm,
                               @NotNull LocalTime openingTime,
                               @NotNull LocalTime closingTime,
                               Boolean autoAccept,
-                              @Pattern(regexp = "ACTIVE|INACTIVE") String status) {}
-
-    public record Area(@NotBlank @Pattern(regexp = "^[0-9]{6}$") String pincode, @Size(max = 100) String locality) {}
+                              @Pattern(regexp = "ACTIVE|INACTIVE") String status,
+                              /* new shops only: creates the first login, with the shop's own mobile number */
+                              @Size(min = 8, max = 72) String loginPassword) {
+        public RetailerReq { pincode = pincode == null ? "" : pincode; }
+    }
 
     public record UserReq(@NotBlank @Size(max = 100) String fullName,
                           @NotBlank @Pattern(regexp = "^[6-9][0-9]{9}$") String mobile,
@@ -74,10 +76,10 @@ public class RetailerService {
                 .update(kh);
         long id = kh.getKey().longValue();
         db.sql("UPDATE retailers SET code = ? WHERE id = ?").params(String.format("RT-%03d", id), id).update();
-        // the shop's own pincode is served by default
-        db.sql("INSERT INTO retailer_service_areas (retailer_id, pincode) VALUES (?, ?)").params(id, r.pincode()).update();
-        audit.log(userId, "RETAILER_CREATE", "retailer", id, null, r);
-        return get(id);
+        Retailer created = get(id);
+        audit.log(userId, "RETAILER_CREATE", "retailer", id, null, created);
+        if (r.loginPassword() != null) addUser(id, new UserReq(r.contactPerson(), r.contactMobile(), r.loginPassword()), userId);
+        return created;
     }
 
     @Transactional
@@ -91,7 +93,7 @@ public class RetailerService {
                         r.serviceRadiusKm(), r.openingTime(), r.closingTime(),
                         r.autoAccept() == null ? old.autoAccept() : r.autoAccept(), newStatus, id)
                 .update();
-        audit.log(userId, "RETAILER_UPDATE", "retailer", id, old, r);
+        audit.log(userId, "RETAILER_UPDATE", "retailer", id, old, get(id));
         List<String> openOrders = List.of();
         if ("INACTIVE".equals(newStatus)) {
             // FR-004: warn about open orders that must be reassigned
@@ -103,26 +105,12 @@ public class RetailerService {
         return Map.of("retailer", get(id), "openOrdersToReassign", openOrders);
     }
 
-    public List<Map<String, Object>> areas(long id) {
-        return db.sql("SELECT pincode, locality, is_active AS active FROM retailer_service_areas WHERE retailer_id = ? ORDER BY pincode")
-                .param(id).query().listOfRows();
-    }
-
-    @Transactional
-    public List<Map<String, Object>> replaceAreas(long id, List<@Valid Area> areas, long userId) {
-        get(id);
-        db.sql("DELETE FROM retailer_service_areas WHERE retailer_id = ?").param(id).update();
-        for (Area a : areas) {
-            db.sql("INSERT IGNORE INTO retailer_service_areas (retailer_id, pincode, locality) VALUES (?,?,?)")
-                    .params(id, a.pincode(), a.locality() == null ? "" : a.locality().trim()).update();
-        }
-        audit.log(userId, "RETAILER_AREAS", "retailer", id, null, areas);
-        return areas(id);
-    }
-
     @Transactional
     public Map<String, Object> addUser(long retailerId, UserReq r, long userId) {
         get(retailerId);
+        if (db.sql("SELECT COUNT(*) FROM users WHERE mobile = ? AND role = 'RETAILER'").param(r.mobile()).query(Integer.class).single() > 0) {
+            throw ApiException.conflict("MOBILE_TAKEN", "This mobile number already has a shop login");
+        }
         var kh = new GeneratedKeyHolder();
         db.sql("INSERT INTO users (role, full_name, mobile, password_hash, retailer_id) VALUES ('RETAILER',?,?,?,?)")
                 .params(r.fullName(), r.mobile(), r.password() == null ? null : encoder.encode(r.password()), retailerId)

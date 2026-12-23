@@ -28,14 +28,14 @@ public class AssignmentService {
     record Row(long id, String shopName, String contactMobile, BigDecimal latitude, BigDecimal longitude,
                BigDecimal serviceRadiusKm, LocalTime openingTime, LocalTime closingTime, boolean autoAccept) {}
 
-    /** Active retailers serving the pincode, inside their radius; open ones only when {@code openOnly}. */
-    public List<Candidate> eligible(String pincode, double lat, double lng, boolean openOnly) {
+    /** Active retailers whose delivery circle covers the point; open ones only when {@code openOnly}. */
+    public List<Candidate> eligible(double lat, double lng, boolean openOnly) {
         LocalTime now = LocalTime.now(zone);
         return db.sql("""
-                SELECT DISTINCT r.id, r.shop_name, r.contact_mobile, r.latitude, r.longitude, r.service_radius_km,
+                SELECT r.id, r.shop_name, r.contact_mobile, r.latitude, r.longitude, r.service_radius_km,
                        r.opening_time, r.closing_time, r.auto_accept
-                FROM retailers r JOIN retailer_service_areas a ON a.retailer_id = r.id AND a.is_active = TRUE
-                WHERE r.status = 'ACTIVE' AND a.pincode = ?""").param(pincode).query(Row.class).list().stream()
+                FROM retailers r
+                WHERE r.status = 'ACTIVE'""").query(Row.class).list().stream()
                 .map(r -> new Candidate(r.id(), r.shopName(), r.contactMobile(), r.latitude(), r.longitude(), r.serviceRadiusKm(),
                         r.openingTime(), r.closingTime(), r.autoAccept(),
                         Geo.km(lat, lng, r.latitude().doubleValue(), r.longitude().doubleValue())))

@@ -56,15 +56,15 @@ public class OrderService {
     }
 
     // ------------------------------------------------------------------ availability
-    public OrderDtos.Availability availability(String pincode, double lat, double lng) {
+    public OrderDtos.Availability availability(double lat, double lng) {
         BigDecimal min = settings.money("min_order_value", "50"), charge = settings.money("delivery_charge", "20"),
                 free = settings.money("free_delivery_above", "200");
         String eta = settings.get("expected_delivery_text", "30-60 min");
-        var all = assign.eligible(pincode, lat, lng, false);
+        var all = assign.eligible(lat, lng, false);
         if (all.isEmpty()) {
             return new OrderDtos.Availability(false, null, null, null, eta, min, charge, free, List.of(), "NOT_SERVICEABLE");
         }
-        var open = assign.eligible(pincode, lat, lng, true);
+        var open = assign.eligible(lat, lng, true);
         if (open.isEmpty()) {
             return new OrderDtos.Availability(false, null, null, null, eta, min, charge, free, List.of(), "SHOP_CLOSED");
         }
@@ -127,9 +127,9 @@ public class OrderService {
                 ? BigDecimal.ZERO : settings.money("delivery_charge", "20");
         BigDecimal grand = itemsTotal.add(charge);
 
-        var candidates = assign.eligible(a.pincode(), a.latitude().doubleValue(), a.longitude().doubleValue(), true);
+        var candidates = assign.eligible(a.latitude().doubleValue(), a.longitude().doubleValue(), true);
         if (candidates.isEmpty()) {
-            boolean any = !assign.eligible(a.pincode(), a.latitude().doubleValue(), a.longitude().doubleValue(), false).isEmpty();
+            boolean any = !assign.eligible(a.latitude().doubleValue(), a.longitude().doubleValue(), false).isEmpty();
             throw any ? ApiException.unprocessable("SHOP_CLOSED", "Shops near you are closed right now")
                       : ApiException.unprocessable("NOT_SERVICEABLE", "We do not deliver to this address yet");
         }

@@ -1,5 +1,6 @@
 package com.edids.retailer;
 
+import com.edids.auth.StaffAccounts;
 import com.edids.security.AuthUser;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -14,8 +15,9 @@ import java.util.Map;
 @PreAuthorize("hasRole('OWNER')")
 public class AdminRetailerController {
     private final RetailerService svc;
+    private final StaffAccounts accounts;
 
-    public AdminRetailerController(RetailerService svc) { this.svc = svc; }
+    public AdminRetailerController(RetailerService svc, StaffAccounts accounts) { this.svc = svc; this.accounts = accounts; }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('OWNER','FARM_STAFF')")
@@ -36,14 +38,6 @@ public class AdminRetailerController {
         return svc.update(id, r, AuthUser.current().id());
     }
 
-    @GetMapping("/{id}/service-areas")
-    public List<Map<String, Object>> areas(@PathVariable long id) { return svc.areas(id); }
-
-    @PutMapping("/{id}/service-areas")
-    public List<Map<String, Object>> replaceAreas(@PathVariable long id, @Valid @RequestBody List<RetailerService.Area> areas) {
-        return svc.replaceAreas(id, areas, AuthUser.current().id());
-    }
-
     @GetMapping("/{id}/users")
     public List<Map<String, Object>> users(@PathVariable long id) { return svc.users(id); }
 
@@ -51,5 +45,12 @@ public class AdminRetailerController {
     @ResponseStatus(HttpStatus.CREATED)
     public Map<String, Object> addUser(@PathVariable long id, @Valid @RequestBody RetailerService.UserReq r) {
         return svc.addUser(id, r, AuthUser.current().id());
+    }
+
+    /** For a shopkeeper who forgot the password. */
+    @PostMapping("/{id}/users/{userId}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(@PathVariable long id, @PathVariable long userId, @Valid @RequestBody StaffAccounts.PasswordReq r) {
+        accounts.resetShopPassword(id, userId, r.password(), AuthUser.current().id());
     }
 }

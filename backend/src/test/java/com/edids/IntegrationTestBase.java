@@ -66,7 +66,7 @@ public abstract class IntegrationTestBase {
 
     @BeforeEach
     void baseSetup() {
-        // a fresh, isolated world per test: unique pincode so retailers from other tests never interfere
+        // a fresh owner per test
         ownerId = user("OWNER", mobile(), null);
         ownerToken = token(ownerId, "OWNER", null);
         db.sql("UPDATE settings SET value = '500' WHERE setting_key = 'max_units_per_item'").update();

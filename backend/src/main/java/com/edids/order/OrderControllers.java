@@ -36,11 +36,11 @@ public class OrderControllers {
                                                    @RequestParam(required = false) String pincode) {
             if (addressId != null) {
                 var a = orders.address(AuthUser.current().id(), addressId);
-                return orders.availability(a.pincode(), a.latitude().doubleValue(), a.longitude().doubleValue());
+                return orders.availability(a.latitude().doubleValue(), a.longitude().doubleValue());
             }
-            if (lat == null || lng == null || pincode == null || !pincode.matches("^[0-9]{6}$"))
-                throw ApiException.badRequest("Give addressId, or lat, lng and pincode");
-            return orders.availability(pincode, lat, lng);
+            if (lat == null || lng == null)
+                throw ApiException.badRequest("Give addressId, or lat and lng");
+            return orders.availability(lat, lng);
         }
 
         @PostMapping("/orders")

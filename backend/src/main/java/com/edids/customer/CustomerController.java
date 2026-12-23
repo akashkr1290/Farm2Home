@@ -1,6 +1,7 @@
 package com.edids.customer;
 
 import com.edids.common.ApiException;
+import com.edids.order.AssignmentService;
 import com.edids.security.AuthUser;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -20,17 +21,21 @@ import java.util.Map;
 @RequestMapping("/api/v1/customer")
 public class CustomerController {
     private final JdbcClient db;
+    private final AssignmentService assign;
 
-    public CustomerController(JdbcClient db) { this.db = db; }
+    public CustomerController(JdbcClient db, AssignmentService assign) { this.db = db; this.assign = assign; }
 
     public record ProfileReq(@NotBlank @Size(max = 100) String fullName, @Email @Size(max = 120) String email,
                              @Pattern(regexp = "hi|en") String preferredLanguage) {}
 
     public record AddressReq(@Size(max = 30) String label, @NotBlank @Size(max = 200) String addressLine1,
                              @Size(max = 200) String addressLine2, @Size(max = 100) String landmark, @Size(max = 100) String locality,
-                             @NotBlank @Size(max = 60) String city, @NotBlank @Pattern(regexp = "^[0-9]{6}$") String pincode,
+                             @NotBlank @Size(max = 60) String city, @Pattern(regexp = "^([0-9]{6})?$") String pincode,
                              @NotNull @DecimalMin("-90") @DecimalMax("90") BigDecimal latitude,
-                             @NotNull @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude, Boolean isDefault) {}
+                             @NotNull @DecimalMin("-180") @DecimalMax("180") BigDecimal longitude, Boolean isDefault) {
+        /** Villages on the map may have no PIN code. */
+        public AddressReq { pincode = pincode == null ? "" : pincode; }
+    }
 
     @GetMapping("/profile")
     public Map<String, Object> profile() {
@@ -48,13 +53,16 @@ public class CustomerController {
 
     @GetMapping("/addresses")
     public List<Map<String, Object>> addresses() {
-        return db.sql("""
+        List<Map<String, Object>> rows = db.sql("""
                 SELECT a.id, a.label, a.address_line1 AS addressLine1, a.address_line2 AS addressLine2, a.landmark, a.locality, a.city,
-                       a.pincode, a.latitude, a.longitude, a.is_default AS isDefault,
-                       EXISTS(SELECT 1 FROM retailer_service_areas s JOIN retailers r ON r.id = s.retailer_id
-                              WHERE s.pincode = a.pincode AND s.is_active AND r.status = 'ACTIVE') AS serviceable
+                       a.pincode, a.latitude, a.longitude, a.is_default AS isDefault
                 FROM customer_addresses a WHERE a.user_id = ? AND a.is_deleted = FALSE ORDER BY a.is_default DESC, a.id DESC""")
                 .param(AuthUser.current().id()).query().listOfRows();
+        for (Map<String, Object> a : rows) {
+            a.put("serviceable", !assign.eligible(((Number) a.get("latitude")).doubleValue(),
+                    ((Number) a.get("longitude")).doubleValue(), false).isEmpty());
+        }
+        return rows;
     }
 
     @PostMapping("/addresses")

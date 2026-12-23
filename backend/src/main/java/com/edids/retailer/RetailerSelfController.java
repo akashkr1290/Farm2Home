@@ -17,6 +17,6 @@ public class RetailerSelfController {
     @GetMapping("/me")
     public Map<String, Object> me() {
         long rid = AuthUser.current().requireRetailer();
-        return Map.of("shop", svc.get(rid), "serviceAreas", svc.areas(rid));
+        return Map.of("shop", svc.get(rid));
     }
 }
