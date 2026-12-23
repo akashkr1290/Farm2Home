@@ -50,6 +50,9 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
   bool _listOpen = false;
   List<Place> _places = const [];
   bool _nothingFound = false;
+
+  /// A chosen village whose exact place is not known, until the pin is moved.
+  String? _rough;
   bool _busy = false;
   bool? _service;
 
@@ -119,8 +122,23 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
       _places = const [];
       _nothingFound = false;
     });
-    // OpenStreetMap allows searching only after the user asks for it
-    if (_google && text.trim().length >= 3) _typing = Timer(const Duration(milliseconds: 350), _search);
+    final length = text.trim().length;
+    if (_google) {
+      if (length >= 3) _typing = Timer(const Duration(milliseconds: 350), _search);
+    } else if (length >= 2) {
+      // OpenStreetMap allows searching only after the user asks for it; our own village list is always open
+      _typing = Timer(const Duration(milliseconds: 250), _suggestVillages);
+    }
+  }
+
+  Future<void> _suggestVillages() async {
+    final no = ++_searchNo;
+    try {
+      final found = await searchVillages(context.api, _query.text.trim());
+      if (mounted && no == _searchNo) setState(() => _places = found);
+    } catch (_) {
+      // the search button still works and tells what is wrong
+    }
   }
 
   Future<void> _search() async {
@@ -158,9 +176,18 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
 
   Future<void> _choosePlace(Place p) async {
     _closeList(p.name.split(',').first);
+    if (p.rough) {
+      _pointNo++;
+      setState(() {
+        _rough = p.name;
+        _service = null;
+        _value.value = null;
+      });
+      return _map.move(p.point!, zoom: 13);
+    }
     final Spot spot;
     if (p.point != null) {
-      spot = Spot.fromLongName(p.point!, p.name);
+      spot = p.area.isEmpty ? Spot.fromLongName(p.point!, p.name) : Spot(p.point!, name: p.name, area: p.area);
     } else {
       final no = ++_pointNo;
       setState(() => _busy = true);
@@ -197,7 +224,7 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
   /// A point without a name: from GPS, a pasted link or moving the map.
   void _movedTo(LatLng p) {
     // the old village stays until the new address arrives; a wrong PIN code is worse than none
-    _set(Spot(p, name: _value.value?.name ?? '', area: _google ? '' : _value.value?.area ?? ''));
+    _set(Spot(p, name: _rough ?? _value.value?.name ?? '', area: _google ? '' : _value.value?.area ?? ''));
     _settle?.cancel();
     _settle = Timer(const Duration(milliseconds: 700), () {
       _checkService();
@@ -208,6 +235,7 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
   void _set(Spot s) {
     _pointNo++;
     setState(() {
+      _rough = null;
       _service = null;
       _value.value = s;
     });
@@ -338,11 +366,12 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
               subtitle: p.area.isEmpty ? null : Text(p.area, maxLines: 1, overflow: TextOverflow.ellipsis),
               onTap: () => _choosePlace(p),
             ),
-          if (_places.isNotEmpty && _google)
+          if (_places.isNotEmpty && !_google) ListTile(dense: true, title: Text(context.tr('loc.more'))),
+          if (_places.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
-                'Google Maps',
+                _google ? 'Google Maps' : 'GeoNames, OpenStreetMap',
                 textAlign: TextAlign.end,
                 style: TextStyle(color: SoftColors.muted, fontSize: 12),
               ),
@@ -394,6 +423,12 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
   );
 
   Widget _status(BuildContext context, Spot? spot) {
+    if (_rough != null) {
+      return Text(
+        context.tr('loc.rough', {'place': _rough!}),
+        style: TextStyle(color: SoftColors.bad, fontWeight: FontWeight.w600),
+      );
+    }
     if (spot == null) return Text(context.tr('loc.start'));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

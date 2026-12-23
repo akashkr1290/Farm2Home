@@ -180,7 +180,10 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
   void _fillAddress() {
     final spot = _location.value;
     if (spot == null || _address.text != _filled) return;
-    final text = [if (!spot.area.startsWith(spot.name)) spot.name, spot.area].where((t) => t.isNotEmpty).join(', ');
+    final text = [
+      if (!spot.area.startsWith('${spot.name},')) spot.name,
+      spot.area,
+    ].where((t) => t.isNotEmpty).join(', ');
     if (text.isNotEmpty) _address.text = _filled = text.length > 300 ? text.substring(0, 300) : text;
   }
 

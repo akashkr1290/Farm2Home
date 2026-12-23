@@ -7,13 +7,17 @@ class Place {
     : id = asStr(j['id']),
       name = j['name'] as String,
       area = asStr(j['area']) ?? '',
-      point = j['latitude'] == null ? null : LatLng(asDouble(j['latitude']), asDouble(j['longitude']));
+      point = j['latitude'] == null ? null : LatLng(asDouble(j['latitude']), asDouble(j['longitude'])),
+      rough = j['rough'] == true;
 
   /// Google's id; the point then comes from [placeSpot].
   final String? id;
   final String name;
   final String area;
   final LatLng? point;
+
+  /// The point is only somewhere near the village; the user has to bring the pin to the right place.
+  final bool rough;
 }
 
 /// A chosen point with the address found for it.
@@ -52,6 +56,10 @@ Future<List<Place>> searchPlaces(
   await api.get('/geo/search', query: {'q': text, 'google': '$google', 'session': session, 'lang': lang}),
   Place.fromJson,
 );
+
+/// Our own list of villages: free, so it is asked on every letter.
+Future<List<Place>> searchVillages(ApiClient api, String text) async =>
+    asList(await api.get('/geo/villages', query: {'q': text}), Place.fromJson);
 
 Future<Spot> placeSpot(ApiClient api, String id, {required String session, required String lang}) async =>
     Spot.fromJson(await api.get('/geo/places/$id', query: {'session': session, 'lang': lang}) as Map<String, dynamic>);

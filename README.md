@@ -128,7 +128,7 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 | `ADMIN_MOBILE`, `ADMIN_EMAIL` | Admin login, made without a password on the next start: use "Forgot password" on the Admin login. The admin can do everything the owner can, plus logins, all settings, connected services and change history |
 | `GOOGLE_MAPS_SERVER_KEY`, `GOOGLE_MAPS_WEB_KEY` | Google map and place search, used when both are set. Server key: Places API (New) + Geocoding API, limited to the server's IP. Web key: Maps JavaScript API, limited to the website |
 | `GOOGLE_MAPS_ANDROID_KEY` | Google map in the APK, read by `make apk` on the laptop. Maps SDK for Android, limited to the package and SHA-1 that `make apk` prints |
-| `MAP_TILE_URL`, `MAP_ATTRIBUTION`, `GEO_SEARCH_URL`, `GEO_USER_AGENT` | Map pictures and place search. Default: the free OpenStreetMap servers, fine for light use; use a paid provider when traffic grows |
+| `MAP_TILE_URL`, `MAP_ATTRIBUTION`, `GEO_SEARCH_URL`, `GEO_USER_AGENT` | Map pictures and place search. Default: the free OpenStreetMap servers, fine for light use; use a paid provider when traffic grows. The villages of Nawada and Jehanabad come from our own list, `backend/src/main/resources/geo/villages.csv` (GeoNames, CC BY 4.0) |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online payments |
 | `API_DOCS_ENABLED` | Swagger UI on/off (keep `false` in production) |
 

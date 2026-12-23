@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -19,16 +20,17 @@ public class GeoController {
     private static final String OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
     private final PlaceSearch search;
+    private final VillageList villages;
     private final GoogleMaps google;
     private final AssignmentService shops;
     private final MapConfig config;
 
-    public GeoController(PlaceSearch search, GoogleMaps google, AssignmentService shops,
+    public GeoController(PlaceSearch search, VillageList villages, GoogleMaps google, AssignmentService shops,
                          @Value("${edids.geo.tile-url}") String tileUrl,
                          @Value("${edids.geo.attribution}") String attribution,
                          @Value("${edids.geo.center-latitude}") double latitude,
                          @Value("${edids.geo.center-longitude}") double longitude) {
-        this.search = search; this.google = google; this.shops = shops;
+        this.search = search; this.villages = villages; this.google = google; this.shops = shops;
         this.config = new MapConfig(tileUrl.isBlank() ? OSM_TILES : tileUrl, attribution, latitude, longitude, google.webKey());
     }
 
@@ -39,8 +41,8 @@ public class GeoController {
     @GetMapping("/config")
     public MapConfig config() { return config; }
 
-    /** A place in the search list. OpenStreetMap gives the point at once; Google only after {@link #place}. */
-    public record Found(String id, String name, String area, Double latitude, Double longitude) {}
+    /** A place in the search list. OpenStreetMap gives the point at once; Google only after {@link #place}. [rough]: not the exact place. */
+    public record Found(String id, String name, String area, Double latitude, Double longitude, boolean rough) {}
 
     /** [google] is sent by apps that can draw a Google map; the others get places that may be shown on OpenStreetMap. */
     @GetMapping("/search")
@@ -48,11 +50,29 @@ public class GeoController {
                               @RequestParam(required = false) String session,
                               @RequestParam(defaultValue = "hi") String lang) {
         if (!google || !this.google.enabled()) {
-            return search.find(q).stream().map(p -> new Found(null, p.name(), null, p.latitude(), p.longitude())).toList();
+            return villagesThenMap(q);
         }
         String text = q.strip();
         if (text.length() < 3 || text.length() > 100) throw ApiException.badRequest("Enter a PIN code, village or town");
-        return this.google.suggest(text, session, language(lang)).stream().map(s -> new Found(s.id(), s.name(), s.area(), null, null)).toList();
+        return this.google.suggest(text, session, language(lang)).stream().map(s -> new Found(s.id(), s.name(), s.area(), null, null, false)).toList();
+    }
+
+    /** Our own village list, free to search on every letter. */
+    @GetMapping("/villages")
+    public List<Found> villages(@RequestParam String q) {
+        if (q.length() > 100) throw ApiException.badRequest("Enter a village or town");
+        return villages.find(q).stream().map(v -> new Found(null, v.name(), v.area(), v.latitude(), v.longitude(), v.rough())).toList();
+    }
+
+    private List<Found> villagesThenMap(String q) {
+        List<Found> out = new ArrayList<>(villages(q));
+        if (villages.knows(q)) return out;
+        try {
+            for (var p : search.find(q)) out.add(new Found(null, p.name(), null, p.latitude(), p.longitude(), false));
+        } catch (ApiException e) {
+            if (out.isEmpty()) throw e; // our own villages are still useful
+        }
+        return out;
     }
 
     @GetMapping("/places/{id}")

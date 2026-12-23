@@ -59,6 +59,8 @@ const Map<String, String> customerEn = {
   'loc.notFound': 'Village not in the list?',
   'loc.notFoundHint':
       'Write the name of the nearest big village or market, then bring the pin to the right place on the map.',
+  'loc.rough': 'The exact place of {place} is not known. Move the map to bring the pin there, or press GPS.',
+  'loc.more': 'Not here? Add the block name (Rampur Warisaliganj) or press search.',
   'loc.service': 'We deliver here',
   'loc.noServiceHint': 'Choose another address, or just see the eggs and prices.',
   'addr.notServiceable': 'No service at this location yet',
@@ -181,6 +183,8 @@ const Map<String, String> customerHi = {
   'loc.need': 'पहले जगह चुनें: गाँव का नाम लिखें या GPS दबाएँ',
   'loc.notFound': 'गाँव लिस्ट में नहीं मिला?',
   'loc.notFoundHint': 'पास के बड़े गाँव या बाज़ार का नाम लिखें, फिर मैप पर पिन सही जगह ले जाएँ।',
+  'loc.rough': '{place} की सही जगह पता नहीं है। मैप खिसकाकर पिन वहाँ लाएँ या GPS दबाएँ।',
+  'loc.more': 'यहाँ नहीं है? साथ में प्रखंड लिखें (रामपुर वारिसलीगंज) या खोजें दबाएँ।',
   'loc.service': 'यहाँ डिलीवरी होती है',
   'loc.noServiceHint': 'कोई दूसरा पता चुनें, या सिर्फ़ अंडे और दाम देखें।',
   'addr.notServiceable': 'इस लोकेशन पर अभी सर्विस नहीं है',

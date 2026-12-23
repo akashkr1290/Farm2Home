@@ -3,12 +3,14 @@ package com.edids;
 import com.edids.common.ApiException;
 import com.edids.geo.GoogleMaps;
 import com.edids.geo.PlaceSearch;
+import com.edids.geo.VillageList;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -23,7 +25,7 @@ class GeoTests extends IntegrationTestBase {
         JsonNode c = get("/api/v1/geo/config", ownerToken, 200);
         assertThat(c.get("tileUrl").asText()).endsWith("/{z}/{x}/{y}.png");
         assertThat(c.get("attribution").asText()).contains("OpenStreetMap");
-        get("/api/v1/geo/search?q=ab", ownerToken, 400);
+        get("/api/v1/geo/search?q=12", ownerToken, 400);
     }
 
     @Test
@@ -99,5 +101,53 @@ class GeoTests extends IntegrationTestBase {
         assertThat(calls.get(1)).startsWith("GET /v1/places/abc123?languageCode=hi&sessionToken=s1 srv");
         assertThat(calls.get(2)).contains("latlng=24.8%2C85.4", "key=srv");
         assertThat(new GoogleMaps("srv", "", url, url, 0, 0).enabled()).isFalse();
+    }
+
+    @Test
+    void villagesAreFoundInHindiEnglishAndOtherSpellings() throws Exception {
+        VillageList list = new VillageList();
+        String[][] same = {{"Hisua", "hisua", "his", "हिसुआ", "Hisuaa", "hisua bazar", "hisua nawada bihar"},
+                {"Warisaliganj", "warisaliganj", "Waris Ali Ganj", "Varisaliganj", "वारिसलीगंज", "warsaliganj"},
+                {"Kawakol", "kawakol", "kauwakol", "kauakol kawakol", "कौआकोल"},
+                {"Pakribarawan", "pakribarawan", "pakri barawan", "pakribarama", "पकरीबरावां"},
+                {"Jehanabad", "jehanabad", "jahanabad", "जहानाबाद"},
+                {"Makhdumpur", "makhdumpur", "makdumpur", "मखदुमपुर"},
+                {"Nawada", "nawada", "nawadah", "नवादा"}, {"Rajauli", "rajouli", "रजौली"}, {"Ghosi", "ghoshi", "घोसी"},
+                {"Kashi Chak", "kashichak", "काशीचक"}, {"Sirdala", "sirdalla", "सिरदला"}, {"Kako", "kako", "काको"},
+                {"Hulasganj", "hulasganj", "हुलासगंज"}, {"Nardiganj", "nardiganj", "नारदीगंज"}, {"Gobindpur", "govindpur", "गोविंदपुर"}};
+        List<String> wrong = new ArrayList<>();
+        for (String[] s : same) for (int i = 1; i < s.length; i++) {
+            var found = list.find(s[i]);
+            if (found.isEmpty() || !found.getFirst().name().equals(s[0])) wrong.add(s[i] + " -> " + found.stream().limit(3).map(VillageList.Village::name).toList());
+        }
+        assertThat(wrong).isEmpty();
+        assertThat(list.find("rampur makhdumpur")).isNotEmpty().allMatch(v -> v.block().equals("Makhdumpur"));
+        assertThat(list.find("x")).isEmpty();
+        assertThat(list.find("805110")).isEmpty();
+    }
+
+    @Test
+    void everyVillageOfTheListIsFoundByItsOwnName() throws Exception {
+        VillageList list = new VillageList();
+        List<String> lines;
+        try (var in = getClass().getResourceAsStream("/geo/villages.csv")) {
+            lines = new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().filter(l -> !l.startsWith("#")).toList();
+        }
+        assertThat(lines).hasSizeGreaterThan(2500);
+        List<String> missed = lines.stream().filter(l -> {
+            String[] c = l.split(",", -1);
+            return list.find(c[0] + " " + c[1] + " " + c[5]).stream()
+                    .noneMatch(v -> v.latitude() == Double.parseDouble(c[3]) && v.longitude() == Double.parseDouble(c[4]));
+        }).toList();
+        assertThat(missed).isEmpty();
+        JsonNode r = get("/api/v1/geo/villages?q=hisu", ownerToken, 200);
+        assertThat(r.get(0).get("name").asText()).isEqualTo("Hisua");
+        assertThat(r.get(0).get("area").asText()).isEqualTo("Hisua block, Nawada");
+        assertThat(get("/api/v1/geo/search?q=Hisua", ownerToken, 200).get(0).get("latitude").asDouble()).isBetween(24.8, 24.9);
+        assertThat(r.get(0).get("rough").asBoolean()).isFalse();
+        JsonNode rough = get("/api/v1/geo/villages?q=dhewdha", ownerToken, 200).get(0);
+        assertThat(rough.get("area").asText()).isEqualTo("PIN 805132, Nawada");
+        assertThat(rough.get("rough").asBoolean()).isTrue();
+        get("/api/v1/geo/villages?q=hisu", null, 401);
     }
 }
