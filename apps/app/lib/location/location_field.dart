@@ -1,65 +1,74 @@
-import 'dart:math' as math;
+import 'dart:async';
+import 'dart:math';
 
 import 'package:edids_core/edids_core.dart';
-import 'package:flutter/gestures.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import 'gps.dart';
 import 'map_link.dart';
 import 'map_view.dart';
 import 'place.dart';
 
-/// Shop or delivery location inside a form: search any place, as in a map app, or type the PIN code
-/// in the form. The map goes there, and moving it under the pin sets the exact place.
+/// The place chosen in a [LocationField]; tells the form when it changes.
+class LocationController extends ValueNotifier<Spot?> {
+  LocationController([super.value]);
+
+  /// Checks that a place was chosen before saving.
+  bool ready(BuildContext context) {
+    if (value != null) return true;
+    showSnack(context, context.tr('loc.need'));
+    return false;
+  }
+}
+
+/// Shop or delivery location at the top of a form: search a village, use GPS, or move the map under the pin.
 class LocationField extends StatefulWidget {
-  const LocationField({super.key, required this.controller, required this.pincode});
+  const LocationField({super.key, required this.controller, this.radius});
 
   final LocationController controller;
-  final TextEditingController pincode;
+
+  /// For a shop: its delivery radius in km, drawn on the map. Without it the field shows
+  /// whether any shop delivers to the place.
+  final TextEditingController? radius;
 
   @override
   State<LocationField> createState() => _LocationFieldState();
 }
 
-/// The chosen point of a [LocationField].
-class LocationController {
-  LocationController([this.point]) : exact = point != null;
-
-  LatLng? point;
-
-  /// False while the point is only the middle of the PIN code area.
-  bool exact;
-
-  /// Checks the point before saving: it must be set, and the user confirms one that looks wrong.
-  Future<bool> confirm(BuildContext context, String pincode) async {
-    final p = point;
-    if (p == null) {
-      showSnack(context, context.tr('loc.need'));
-      return false;
-    }
-    if (!exact) return confirmLocation(context, context.tr('loc.approxBody'));
-    return confirmNearPincode(context, pincode, p);
-  }
-}
-
 class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveClientMixin {
-  final _map = MapController();
-  final _query = TextEditingController();
-  MapConfig? _config;
-  List<Place> _places = const [];
-  String _searched = '';
+  static const _mapHeight = 300.0;
 
-  /// True after a place search, which is closer than the PIN code area.
-  bool _placeFound = false;
+  final _map = PinMapController();
+  final _query = TextEditingController();
+  final _focus = FocusNode();
+  MapConfig? _config;
+  Object? _error;
+
+  /// The search list is open.
+  bool _listOpen = false;
+  List<Place> _places = const [];
+  bool _nothingFound = false;
   bool _busy = false;
-  bool _ready = false;
-  String? _message;
-  double _startZoom = 0;
+  bool? _service;
+
+  Timer? _typing;
+  Timer? _settle;
+
+  /// Newer searches and moves make the answers of older ones useless.
+  int _searchNo = 0, _pointNo = 0;
+
+  /// Google bills the letters of one search together when they carry the same id.
+  String _session = _newSession();
+  static String _newSession() => List.generate(24, (_) => Random.secure().nextInt(16).toRadixString(16)).join();
 
   LocationController get _value => widget.controller;
+  bool get _google => _config?.google ?? false;
+  double? get _radiusKm {
+    final km = double.tryParse(widget.radius?.text.trim() ?? '');
+    return km == null || km < 0.5 || km > 25 ? null : km;
+  }
 
   // keeps the map when the form scrolls
   @override
@@ -68,129 +77,169 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
   @override
   void initState() {
     super.initState();
-    _searched = _value.point == null ? '' : widget.pincode.text.trim();
-    widget.pincode.addListener(_pincodeChanged);
-    _show(_value.point, exact: _value.exact);
-    // the PIN code may have been typed before this part of the form was on the screen
-    if (_value.point == null) _pincodeChanged();
+    widget.radius?.addListener(_radiusChanged);
+    _load();
+    if (_value.value != null) _checkService();
   }
 
   @override
   void dispose() {
-    widget.pincode.removeListener(_pincodeChanged);
-    _map.dispose();
+    widget.radius?.removeListener(_radiusChanged);
+    _typing?.cancel();
+    _settle?.cancel();
     _query.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  void _pincodeChanged() {
-    final pin = widget.pincode.text.trim();
-    // a place the user already chose is not moved by the PIN code
-    if (_value.exact || _placeFound || pin == _searched || !pincodeRegex.hasMatch(pin)) return;
-    _searched = pin;
-    _findPincode(pin);
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final c = await MapConfig.load(context.api);
+      if (mounted) setState(() => _config = c);
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
   }
 
-  Future<void> _findPincode(String pin) async {
+  double _zoomAt(LatLng p, {double otherwise = 16}) =>
+      _radiusKm == null ? otherwise : zoomForRadius(p.latitude, _radiusKm!, _mapHeight * 0.4);
+
+  void _radiusChanged() {
+    final p = _value.value?.point;
+    if (p != null && _radiusKm != null) _map.move(p, zoom: _zoomAt(p));
+    setState(() {});
+  }
+
+  void _typed(String text) {
+    _typing?.cancel();
+    _searchNo++;
     setState(() {
-      _busy = true;
-      _message = null;
+      _listOpen = true;
+      _places = const [];
+      _nothingFound = false;
     });
-    List<Place> found = const [];
-    try {
-      found = await searchPlaces(context.api, pin);
-    } catch (_) {
-      // the user can still move the map by hand
-    }
-    if (!mounted || pin != _searched) return;
-    if (found.isEmpty) _message = context.tr('loc.pinNotFound');
-    await _show(found.isEmpty ? null : found.first.point, exact: false);
+    // OpenStreetMap allows searching only after the user asks for it
+    if (_google && text.trim().length >= 3) _typing = Timer(const Duration(milliseconds: 350), _search);
   }
 
   Future<void> _search() async {
+    _typing?.cancel();
     final text = _query.text.trim();
-    if (text.length < 3 || _busy) return;
-    FocusScope.of(context).unfocus();
+    if (text.length < 3) return;
     final pasted = parseLocation(text);
-    if (pasted != null) return _show(pasted, exact: true);
-    setState(() {
-      _busy = true;
-      _message = null;
-      _places = const [];
-    });
-    final found = await guard(context, () => searchPlaces(context.api, text));
-    if (!mounted) return;
-    setState(() => _busy = false);
-    if (found == null) return;
-    if (found.isEmpty) return setState(() => _message = context.tr('loc.notFound'));
-    _placeFound = true;
-    await _show(found.first.point, exact: false);
-    if (mounted && found.length > 1) setState(() => _places = found);
-  }
-
-  Future<void> _openGoogle() => attempt(context, () {
-    final text = _query.text.trim();
-    return launchUrl(
-      Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': text.isEmpty ? 'Nawada, Bihar' : text}),
-      mode: LaunchMode.externalApplication,
+    if (pasted != null) return _choosePoint(pasted);
+    final no = ++_searchNo;
+    setState(() => _busy = true);
+    final found = await guard(
+      context,
+      () => searchPlaces(context.api, text, google: _google, session: _session, lang: context.locale.lang),
     );
-  });
-
-  /// Opens the map at [p]; null keeps the present view, or shows the default town.
-  Future<void> _show(LatLng? p, {required bool exact}) async {
-    try {
-      _config ??= await MapConfig.load(context.api);
-    } catch (e) {
-      if (!mounted) return;
-      _searched = '';
-      setState(() {
-        _busy = false;
-        _message = errorText(context, e);
-      });
-      return;
-    }
-    if (!mounted) return;
-    if (p != null && _ready) _map.move(p, exact ? 16 : 14);
+    if (!mounted || no != _searchNo) return;
     setState(() {
       _busy = false;
-      _places = const [];
-      if (p != null) {
-        _value.point = p;
-        _value.exact = exact;
-      }
+      _places = found ?? const [];
+      _nothingFound = found != null && found.isEmpty;
     });
   }
 
-  void _moveTo(LatLng center, double zoom) {
-    _map.move(center, zoom.clamp(5, 19).toDouble());
+  void _closeList(String text) {
+    _typing?.cancel();
+    _searchNo++;
+    _focus.unfocus();
+    _query.text = text;
     setState(() {
-      _value.point = _map.camera.center;
-      _value.exact = true;
+      _listOpen = false;
+      _busy = false;
+      _places = const [];
+      _nothingFound = false;
     });
   }
 
-  void _drag(ScaleUpdateDetails d) {
-    final cam = _map.camera;
-    final middle = cam.nonRotatedSize.center(Offset.zero);
-    _moveTo(cam.screenOffsetToLatLng(middle - d.focalPointDelta), _startZoom + math.log(d.scale) / math.ln2);
+  Future<void> _choosePlace(Place p) async {
+    _closeList(p.name.split(',').first);
+    final Spot spot;
+    if (p.point != null) {
+      spot = Spot.fromLongName(p.point!, p.name);
+    } else {
+      final no = ++_pointNo;
+      setState(() => _busy = true);
+      final found = await guard(
+        context,
+        () => placeSpot(context.api, p.id!, session: _session, lang: context.locale.lang),
+      );
+      _session = _newSession();
+      if (!mounted || no != _pointNo) return;
+      setState(() => _busy = false);
+      if (found == null) return;
+      // the name the user tapped, with the address Google has for it
+      spot = Spot(found.point, name: p.name, area: found.area, pincode: found.pincode);
+    }
+    _set(spot);
+    _map.move(spot.point, zoom: _zoomAt(spot.point));
+    _checkService();
   }
-
-  void _zoom(double by) => _map.move(_map.camera.center, (_map.camera.zoom + by).clamp(5, 19).toDouble());
 
   Future<void> _gps() async {
     setState(() => _busy = true);
     final p = await currentPosition(context);
     if (!mounted) return;
     setState(() => _busy = false);
-    if (p != null) await _show(LatLng(p.latitude, p.longitude), exact: true);
+    if (p != null) _choosePoint(LatLng(p.latitude, p.longitude));
+  }
+
+  void _choosePoint(LatLng p) {
+    _closeList('');
+    _map.move(p, zoom: _zoomAt(p, otherwise: 17));
+    _movedTo(p);
+  }
+
+  /// A point without a name: from GPS, a pasted link or moving the map.
+  void _movedTo(LatLng p) {
+    // the old village stays until the new address arrives; a wrong PIN code is worse than none
+    _set(Spot(p, name: _value.value?.name ?? '', area: _google ? '' : _value.value?.area ?? ''));
+    _settle?.cancel();
+    _settle = Timer(const Duration(milliseconds: 700), () {
+      _checkService();
+      if (_google) _findAddress(p);
+    });
+  }
+
+  void _set(Spot s) {
+    _pointNo++;
+    setState(() {
+      _service = null;
+      _value.value = s;
+    });
+  }
+
+  Future<void> _findAddress(LatLng p) async {
+    final no = _pointNo;
+    try {
+      final spot = await addressAt(context.api, p, lang: context.locale.lang);
+      if (!mounted || no != _pointNo) return;
+      setState(() => _value.value = Spot(p, name: spot.name, area: spot.area, pincode: spot.pincode));
+    } catch (_) {
+      // the user can still write the village
+    }
+  }
+
+  Future<void> _checkService() async {
+    if (widget.radius != null) return;
+    final no = _pointNo;
+    try {
+      final yes = await hasService(context.api, _value.value!.point);
+      if (mounted && no == _pointNo) setState(() => _service = yes);
+    } catch (_) {
+      // shown again when the address is saved
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final spot = _value.value;
     final c = _config;
-    final hint =
-        _message ?? context.tr(_value.exact ? 'loc.set' : (_value.point == null ? 'loc.typePin' : 'loc.moveHint'));
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Column(
@@ -198,97 +247,213 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
         children: [
           TextField(
             controller: _query,
+            focusNode: _focus,
             textInputAction: TextInputAction.search,
+            onTap: () => setState(() => _listOpen = true),
+            onChanged: _typed,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              labelText: context.tr('loc.search'),
-              suffixIcon: IconButton(
+              hintText: context.tr('loc.search'),
+              prefixIcon: IconButton(
                 tooltip: context.tr('loc.searchButton'),
                 onPressed: _search,
                 icon: const Icon(Icons.search),
               ),
+              suffixIcon: _busy
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    )
+                  : _listOpen
+                  ? IconButton(
+                      tooltip: context.tr('cancel'),
+                      onPressed: () => _closeList(''),
+                      icon: const Icon(Icons.close),
+                    )
+                  : null,
             ),
           ),
-          for (final p in _places)
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.place_outlined),
-              title: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-              onTap: () => _show(p.point, exact: false),
-            ),
-          Row(
-            children: [
-              if (_busy)
-                const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              else
-                Icon(
-                  _value.exact ? Icons.check_circle : Icons.location_on,
-                  size: 20,
-                  color: _value.exact ? Colors.green.shade700 : Theme.of(context).colorScheme.primary,
-                ),
-              const SizedBox(width: 8),
-              Expanded(child: Text(hint)),
-              IconButton(
-                tooltip: context.tr('loc.gps'),
-                onPressed: _busy ? null : _gps,
-                icon: const Icon(Icons.my_location),
-              ),
-            ],
-          ),
+          if (_listOpen) _list(context),
+          const SizedBox(height: 12),
           if (c != null)
             ClipRRect(
+              // the same map stays when the list above it opens and closes
+              key: const ValueKey('map'),
               borderRadius: BorderRadius.circular(20),
               child: SizedBox(
-                height: 280,
-                child: RawGestureDetector(
-                  gestures: {
-                    _MapDrag: GestureRecognizerFactoryWithHandlers<_MapDrag>(
-                      _MapDrag.new,
-                      (r) => r
-                        ..onStart = ((_) => _startZoom = _map.camera.zoom)
-                        ..onUpdate = _drag,
+                height: _mapHeight,
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: PinMap(
+                        config: c,
+                        controller: _map,
+                        center: spot?.point ?? c.center,
+                        zoom: spot == null ? 11 : _zoomAt(spot.point),
+                        radiusKm: spot == null ? null : _radiusKm,
+                        onMoved: _movedTo,
+                      ),
                     ),
-                  },
-                  child: PinMap(
-                    config: c,
-                    controller: _map,
-                    center: _value.point ?? c.center,
-                    zoom: _value.point == null ? 11 : (_value.exact ? 16 : 14),
-                    // drags are handled above, so that they move the map and not the form
-                    interaction: InteractiveFlag.none,
-                    onReady: () => _ready = true,
-                  ),
+                    Positioned(right: 12, bottom: 30, child: _buttons(context)),
+                  ],
                 ),
               ),
+            )
+          else
+            SizedBox(
+              height: _mapHeight,
+              child: _error == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : ErrorView(error: _error!, onRetry: _load),
             ),
-          if (c != null)
-            Row(
-              children: [
-                IconButton(
-                  tooltip: context.tr('loc.zoomOut'),
-                  onPressed: () => _zoom(-1),
-                  icon: const Icon(Icons.remove),
-                ),
-                IconButton(tooltip: context.tr('loc.zoomIn'), onPressed: () => _zoom(1), icon: const Icon(Icons.add)),
-                const Spacer(),
-                TextButton.icon(
-                  onPressed: _openGoogle,
-                  icon: const Icon(Icons.open_in_new, size: 18),
-                  label: Text(context.tr('loc.google')),
-                ),
-              ],
-            ),
+          const SizedBox(height: 12),
+          _status(context, spot),
         ],
       ),
     );
   }
+
+  Widget _list(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 8),
+    child: Material(
+      color: SoftColors.raised,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ListTile(
+            leading: Icon(Icons.my_location, color: SoftColors.goldDark),
+            title: Text(
+              context.tr('loc.gps'),
+              style: TextStyle(color: SoftColors.goldDark, fontWeight: FontWeight.w700),
+            ),
+            subtitle: Text(context.tr('loc.gpsHint')),
+            onTap: _busy ? null : _gps,
+          ),
+          for (final p in _places)
+            ListTile(
+              leading: const Icon(Icons.place_outlined),
+              title: Text(p.name, maxLines: 2, overflow: TextOverflow.ellipsis),
+              subtitle: p.area.isEmpty ? null : Text(p.area, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () => _choosePlace(p),
+            ),
+          if (_places.isNotEmpty && _google)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Google Maps',
+                textAlign: TextAlign.end,
+                style: TextStyle(color: SoftColors.muted, fontSize: 12),
+              ),
+            ),
+          if (_nothingFound)
+            ListTile(title: Text(context.tr('loc.notFound')), subtitle: Text(context.tr('loc.notFoundHint'))),
+        ],
+      ),
+    ),
+  );
+
+  // on the web the Google map lies under the app and would take these taps
+  Widget _buttons(BuildContext context) => PointerInterceptor(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final (icon, key, by) in [(Icons.add, 'loc.zoomIn', 1.0), (Icons.remove, 'loc.zoomOut', -1.0)])
+          IconButton(
+            tooltip: context.tr(key),
+            style: IconButton.styleFrom(backgroundColor: SoftColors.raised, foregroundColor: SoftColors.ink),
+            onPressed: () => _map.zoomBy(by),
+            icon: Icon(icon),
+          ),
+        const SizedBox(height: 4),
+        Material(
+          color: SoftColors.raised,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _busy ? null : _gps,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.my_location, color: SoftColors.goldDark),
+                  const SizedBox(width: 8),
+                  Text(
+                    'GPS',
+                    style: TextStyle(color: SoftColors.goldDark, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget _status(BuildContext context, Spot? spot) {
+    if (spot == null) return Text(context.tr('loc.start'));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (spot.name.isNotEmpty) Text(spot.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        if (spot.area.isNotEmpty) Text(spot.area, style: TextStyle(color: SoftColors.muted)),
+        const SizedBox(height: 4),
+        Text(context.tr(widget.radius == null ? 'loc.moveHint' : 'loc.moveHintShop')),
+        if (_service == true)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Icon(Icons.check_circle, size: 20, color: SoftColors.good),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    context.tr('loc.service'),
+                    style: TextStyle(color: SoftColors.good, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (_service == false) const Padding(padding: EdgeInsets.only(top: 10), child: NoServiceBox()),
+      ],
+    );
+  }
 }
 
-/// Takes the drag at once, so the form around the map does not scroll.
-class _MapDrag extends ScaleGestureRecognizer {
+/// Says that no shop delivers to the place, like in other delivery apps.
+class NoServiceBox extends StatelessWidget {
+  const NoServiceBox({super.key});
+
   @override
-  void addAllowedPointer(PointerDownEvent event) {
-    super.addAllowedPointer(event);
-    resolve(GestureDisposition.accepted);
-  }
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(
+      color: SoftColors.bad.withValues(alpha: SoftColors.dark ? 0.18 : 0.10),
+      borderRadius: BorderRadius.circular(14),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.error, size: 20, color: SoftColors.bad),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.tr('addr.notServiceable'),
+                style: TextStyle(color: SoftColors.bad, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(context.tr('loc.noServiceHint')),
+      ],
+    ),
+  );
 }

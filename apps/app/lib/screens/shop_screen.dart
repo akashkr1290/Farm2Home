@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../customer_state.dart';
+import '../location/location_field.dart';
 import 'account_screen.dart';
 import 'addresses_screen.dart';
 import 'checkout_screen.dart';
@@ -67,7 +68,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 ],
               ),
             ),
-      bottomNavigationBar: a == null || st.cartUnits == 0
+      bottomNavigationBar: a == null || !a.serviceable || st.cartUnits == 0
           ? null
           : _CartBar(onOrdered: () => _view.currentState?.reload()),
     );
@@ -90,11 +91,11 @@ class _AddressBar extends StatelessWidget {
         child: InputDecorator(
           decoration: InputDecoration(
             labelText: context.tr('addr.deliverTo'),
-            prefixIcon: const Icon(Icons.location_on_outlined, color: SoftColors.goldDark),
+            prefixIcon: Icon(Icons.location_on_outlined, color: SoftColors.goldDark),
             suffixIcon: const Icon(Icons.expand_more),
           ),
           child: Text(
-            a.label?.isNotEmpty == true ? '${a.label} · ${a.pincode}' : a.oneLine,
+            a.label?.isNotEmpty == true ? '${a.label} · ${a.city}' : a.oneLine,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -123,18 +124,34 @@ class _NoAddress extends StatelessWidget {
   );
 }
 
+/// Shows the eggs and prices, but nothing can be ordered.
 class _NotServiceable extends StatelessWidget {
   const _NotServiceable(this.av);
   final Availability av;
 
   @override
-  Widget build(BuildContext context) => ListView(
+  Widget build(BuildContext context) => Column(
     children: [
-      SizedBox(
-        height: 360,
-        child: EmptyView(
-          text: context.tr(av.message == 'SHOP_CLOSED' ? 'shop.closed' : 'shop.notServiceable'),
-          icon: Icons.storefront_outlined,
+      if (av.message == 'SHOP_CLOSED')
+        EmptyView(text: context.tr('shop.closed'), icon: Icons.storefront_outlined)
+      else
+        const Padding(padding: EdgeInsets.symmetric(horizontal: 16, vertical: 8), child: NoServiceBox()),
+      Expanded(
+        child: AsyncView<List<Product>>(
+          load: () => context.api.getCached('/public/products', (j) => asList(j, Product.fromJson)),
+          builder: (context, items) => ListView(
+            children: [
+              SectionTitle(context.tr('home.eggs')),
+              for (final p in items)
+                Card(
+                  child: ListTile(
+                    leading: Icon(Icons.egg_alt_outlined, color: SoftColors.goldDark),
+                    title: Text(p.localName(context.isHindi)),
+                    subtitle: Text('${context.tr('unit.${p.saleUnit}')} · ${money(p.currentPrice)}'),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     ],
@@ -220,7 +237,7 @@ class ProductTile extends StatelessWidget {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.egg_alt_outlined, size: 20, color: SoftColors.goldDark),
+                    Icon(Icons.egg_alt_outlined, size: 20, color: SoftColors.goldDark),
                     Text('${p.unitSize}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   ],
                 ),
@@ -247,7 +264,7 @@ class ProductTile extends StatelessWidget {
                         : low
                         ? context.tr('shop.onlyLeft', {'n': p.availableUnits})
                         : context.tr('shop.inStock'),
-                    style: TextStyle(color: !p.inStock || low ? cs.error : Colors.green.shade700, fontSize: 13),
+                    style: TextStyle(color: !p.inStock || low ? cs.error : SoftColors.good, fontSize: 13),
                   ),
                 ],
               ),

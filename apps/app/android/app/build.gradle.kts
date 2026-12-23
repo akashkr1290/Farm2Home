@@ -33,6 +33,8 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Google map; scripts/build-apk.sh passes the key from .env. Without it the app shows OpenStreetMap.
+        manifestPlaceholders["googleMapsKey"] = System.getenv("GOOGLE_MAPS_ANDROID_KEY") ?: ""
     }
 
     signingConfigs {

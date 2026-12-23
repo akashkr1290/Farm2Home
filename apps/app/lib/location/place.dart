@@ -1,52 +1,68 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:material_ui/material_ui.dart';
 
-/// A PIN code, village or town found by the backend.
+/// One line of the search list.
 class Place {
   Place.fromJson(Map<String, dynamic> j)
-    : name = j['name'] as String,
-      point = LatLng(asDouble(j['latitude']), asDouble(j['longitude']));
+    : id = asStr(j['id']),
+      name = j['name'] as String,
+      area = asStr(j['area']) ?? '',
+      point = j['latitude'] == null ? null : LatLng(asDouble(j['latitude']), asDouble(j['longitude']));
 
+  /// Google's id; the point then comes from [placeSpot].
+  final String? id;
   final String name;
-  final LatLng point;
+  final String area;
+  final LatLng? point;
 }
 
-Future<List<Place>> searchPlaces(ApiClient api, String text) async =>
-    asList(await api.get('/geo/search', query: {'q': text}), Place.fromJson);
+/// A chosen point with the address found for it.
+class Spot {
+  const Spot(this.point, {this.name = '', this.area = '', this.pincode = ''});
 
-/// A PIN code area is rarely wider than this, so a point farther away is probably a mistake.
-const _farKm = 40.0;
+  Spot.fromJson(Map<String, dynamic> j)
+    : point = LatLng(asDouble(j['latitude']), asDouble(j['longitude'])),
+      name = asStr(j['name']) ?? '',
+      area = asStr(j['area']) ?? '',
+      pincode = asStr(j['pincode']) ?? '';
 
-/// Warns when [point] is far from [pincode], such as when the owner adds a shop from another city.
-/// Returns true to go on saving. A PIN code that cannot be found never blocks saving.
-Future<bool> confirmNearPincode(BuildContext context, String pincode, LatLng point) async {
-  final List<Place> places;
-  try {
-    places = await searchPlaces(context.api, pincode);
-  } catch (_) {
-    return true;
+  /// OpenStreetMap gives one long name, such as "Hisua, Nawada, Bihar, 805103, India".
+  factory Spot.fromLongName(LatLng point, String text) {
+    final parts = text.split(',').map((p) => p.trim()).where((p) => p.isNotEmpty).toList();
+    final pin = parts.where(pincodeRegex.hasMatch).firstOrNull ?? '';
+    final names = parts.where((p) => !pincodeRegex.hasMatch(p));
+    return Spot(point, name: names.firstOrNull ?? '', area: names.skip(1).join(', '), pincode: pin);
   }
-  if (places.isEmpty || !context.mounted) return true;
-  final km = places
-      .map((p) => const Distance().as(LengthUnit.Kilometer, p.point, point))
-      .reduce((a, b) => a < b ? a : b);
-  if (km <= _farKm) return true;
-  return confirmLocation(context, context.tr('loc.farBody', {'km': km.round().toString(), 'pin': pincode}));
+
+  final LatLng point;
+
+  /// Village or town.
+  final String name;
+  final String area;
+  final String pincode;
 }
 
-/// Asks about a location that may be wrong. Returns true to save it as it is.
-Future<bool> confirmLocation(BuildContext context, String question) async {
-  final go = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(context.tr('loc.farTitle')),
-      content: Text(question),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, true), child: Text(context.tr('loc.saveAnyway'))),
-        FilledButton(onPressed: () => Navigator.pop(c, false), child: Text(context.tr('loc.fix'))),
-      ],
-    ),
-  );
-  return go ?? false;
-}
+Future<List<Place>> searchPlaces(
+  ApiClient api,
+  String text, {
+  required bool google,
+  required String session,
+  required String lang,
+}) async => asList(
+  await api.get('/geo/search', query: {'q': text, 'google': '$google', 'session': session, 'lang': lang}),
+  Place.fromJson,
+);
+
+Future<Spot> placeSpot(ApiClient api, String id, {required String session, required String lang}) async =>
+    Spot.fromJson(await api.get('/geo/places/$id', query: {'session': session, 'lang': lang}) as Map<String, dynamic>);
+
+/// Village and PIN code of a point (only with Google).
+Future<Spot> addressAt(ApiClient api, LatLng p, {required String lang}) async => Spot.fromJson(
+  await api.get('/geo/address', query: {'lat': '${p.latitude}', 'lng': '${p.longitude}', 'lang': lang})
+      as Map<String, dynamic>,
+);
+
+/// Whether any shop delivers to this point.
+Future<bool> hasService(ApiClient api, LatLng p) async => asBool(
+  (await api.get('/geo/service', query: {'lat': '${p.latitude}', 'lng': '${p.longitude}'}) as Map)['available'],
+);

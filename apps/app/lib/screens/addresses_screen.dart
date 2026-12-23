@@ -1,10 +1,11 @@
 import 'package:edids_core/edids_core.dart';
-import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../business/common/form_fields.dart';
 import '../customer_state.dart';
 import '../location/location_field.dart';
+import '../location/place.dart';
 
 /// Saved addresses; tap one to deliver there (FR-022).
 class AddressesScreen extends StatelessWidget {
@@ -96,38 +97,58 @@ class AddressFormScreen extends StatefulWidget {
 
 class _AddressFormScreenState extends State<AddressFormScreen> {
   final _form = GlobalKey<FormState>();
-  late final _label = TextEditingController(text: widget.address?.label ?? '');
-  late final _line1 = TextEditingController(text: widget.address?.addressLine1 ?? '');
-  late final _line2 = TextEditingController(text: widget.address?.addressLine2 ?? '');
-  late final _landmark = TextEditingController(text: widget.address?.landmark ?? '');
-  late final _locality = TextEditingController(text: widget.address?.locality ?? '');
-  late final _city = TextEditingController(text: widget.address?.city ?? '');
-  late final _pincode = TextEditingController(text: widget.address?.pincode ?? '');
-  late final _location = LocationController(
-    widget.address == null ? null : LatLng(widget.address!.latitude, widget.address!.longitude),
+  late final Address? _old = widget.address;
+  late final _village = TextEditingController(text: _old?.city);
+  late final _landmark = TextEditingController(text: _old?.landmark ?? _old?.addressLine1);
+  // addresses from older versions of the app have more lines; they all go into the house field
+  late final _house = TextEditingController(
+    text: [
+      if (_old?.landmark != null) _old?.addressLine1,
+      _old?.addressLine2,
+      _old?.locality,
+    ].whereType<String>().where((t) => t.isNotEmpty).join(', '),
   );
-  late bool _default = widget.address?.isDefault ?? false;
+  late final _label = TextEditingController(text: _old?.label);
+  late final _location = LocationController(
+    _old == null ? null : Spot(LatLng(_old.latitude, _old.longitude), name: _old.city, pincode: _old.pincode),
+  );
+  late bool _default = _old?.isDefault ?? false;
   bool _saving = false;
 
+  @override
+  void initState() {
+    super.initState();
+    _location.addListener(_fillVillage);
+  }
+
+  @override
+  void dispose() {
+    _location.dispose();
+    for (final c in [_village, _landmark, _house, _label]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fillVillage() {
+    final name = _location.value?.name ?? '';
+    if (name.isNotEmpty) _village.text = name.length > 60 ? name.substring(0, 60) : name;
+  }
+
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_location.ready(context) || !_form.currentState!.validate()) return;
     setState(() => _saving = true);
-    final ok = await _location.confirm(context, _pincode.text.trim());
-    if (!mounted) return;
-    if (!ok) return setState(() => _saving = false);
-    final point = _location.point!;
-    String? opt(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
+    final spot = _location.value!;
+    final house = _house.text.trim(), landmark = _landmark.text.trim(), label = _label.text.trim();
     final a = Address(
-      id: widget.address?.id,
-      label: opt(_label),
-      addressLine1: _line1.text.trim(),
-      addressLine2: opt(_line2),
-      landmark: opt(_landmark),
-      locality: opt(_locality),
-      city: _city.text.trim(),
-      pincode: _pincode.text.trim(),
-      latitude: double.parse(point.latitude.toStringAsFixed(7)),
-      longitude: double.parse(point.longitude.toStringAsFixed(7)),
+      id: _old?.id,
+      label: label.isEmpty ? null : label,
+      addressLine1: house.isEmpty ? landmark : house,
+      landmark: house.isEmpty ? null : landmark,
+      city: _village.text.trim(),
+      pincode: spot.pincode,
+      latitude: double.parse(spot.point.latitude.toStringAsFixed(6)),
+      longitude: double.parse(spot.point.longitude.toStringAsFixed(6)),
       isDefault: _default,
     );
     final saved = await guard(context, () => CustomerScope.of(context).save(a));
@@ -139,61 +160,38 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     }
   }
 
-  String? _req(String? v) => v == null || v.trim().isEmpty ? context.tr('required') : null;
-
   @override
-  Widget build(BuildContext context) {
-    Widget field(
-      TextEditingController c,
-      String label, {
-      String? Function(String?)? validator,
-      int max = 200,
-      TextInputType? type,
-      List<TextInputFormatter>? fmt,
-    }) => Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextFormField(
-        controller: c,
-        maxLength: max,
-        keyboardType: type,
-        inputFormatters: fmt,
-        validator: validator,
-        decoration: InputDecoration(labelText: context.tr(label), counterText: ''),
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(context.tr(_old == null ? 'addr.add' : 'addr.edit'))),
+    body: Form(
+      key: _form,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          LocationField(controller: _location),
+          Field(_village, 'addr.city', required: true, maxLength: 60),
+          Field(_landmark, 'addr.landmark', required: true, maxLength: 100),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            maintainState: true,
+            shape: const Border(),
+            title: Text(context.tr('addr.more')),
+            childrenPadding: const EdgeInsets.only(top: 8),
+            children: [
+              Field(_house, 'addr.house', maxLength: 200),
+              Field(_label, 'addr.label', maxLength: 30),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _default,
+                onChanged: (v) => setState(() => _default = v),
+                title: Text(context.tr('addr.default')),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          FilledButton(onPressed: _saving ? null : _save, child: Text(context.tr('save'))),
+        ],
       ),
-    );
-    return Scaffold(
-      appBar: AppBar(title: Text(context.tr(widget.address == null ? 'addr.add' : 'addr.edit'))),
-      body: Form(
-        key: _form,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            field(_line1, 'addr.line1', validator: _req),
-            field(_line2, 'addr.line2'),
-            field(_landmark, 'addr.landmark', max: 100),
-            field(_locality, 'addr.locality', max: 100),
-            field(_city, 'addr.city', validator: _req, max: 60),
-            field(
-              _pincode,
-              'addr.pincode',
-              max: 6,
-              type: TextInputType.number,
-              fmt: [FilteringTextInputFormatter.digitsOnly],
-              validator: (v) => pincodeRegex.hasMatch(v ?? '') ? null : context.tr('addr.pincodeInvalid'),
-            ),
-            LocationField(controller: _location, pincode: _pincode),
-            field(_label, 'addr.label', max: 30),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              value: _default,
-              onChanged: (v) => setState(() => _default = v),
-              title: Text(context.tr('addr.default')),
-            ),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: _saving ? null : _save, child: Text(context.tr('save'))),
-          ],
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
