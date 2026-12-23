@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/reports_screen.dart';
 
-/// The shop's own details and delivery PIN codes (read-only; the owner edits them).
+/// The shop's own details (read-only; the owner edits them).
 class MyShopScreen extends StatelessWidget {
   const MyShopScreen({super.key});
 
@@ -14,7 +14,6 @@ class MyShopScreen extends StatelessWidget {
       load: () => context.api.getCached('/retailer/me', (j) => j as Map<String, dynamic>),
       builder: (context, m) {
         final r = Retailer.fromJson(m['shop'] as Map<String, dynamic>);
-        final areas = ((m['serviceAreas'] as List?) ?? const []).cast<Map<String, dynamic>>();
         return ListView(
           padding: const EdgeInsets.all(12),
           children: [
@@ -26,7 +25,7 @@ class MyShopScreen extends StatelessWidget {
                     InfoRow(context.tr('ret.shopName'), '${r.shopName} (${r.code})', bold: true),
                     InfoRow(context.tr('ret.person'), r.contactPerson),
                     InfoRow(context.tr('login.mobile'), r.contactMobile),
-                    InfoRow(context.tr('ret.address'), '${r.address}, ${r.pincode}'),
+                    InfoRow(context.tr('ret.address'), r.address),
                     InfoRow(
                       context.tr('ret.hours'),
                       '${r.openingTime.substring(0, 5)} - ${r.closingTime.substring(0, 5)}',
@@ -35,17 +34,6 @@ class MyShopScreen extends StatelessWidget {
                     InfoRow(context.tr('ret.autoAccept'), context.tr(r.autoAccept ? 'yes' : 'no')),
                   ],
                 ),
-              ),
-            ),
-            SectionTitle(context.tr('ret.areas')),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Wrap(
-                spacing: 6,
-                children: [
-                  for (final a in areas.where((a) => asBool(a['active'] ?? true)))
-                    Chip(label: Text('${a['pincode']}${a['locality'] == null ? '' : ' · ${a['locality']}'}')),
-                ],
               ),
             ),
             Padding(

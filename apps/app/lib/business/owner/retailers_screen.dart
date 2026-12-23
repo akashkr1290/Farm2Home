@@ -4,9 +4,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../location/location_field.dart';
+import '../../location/place.dart';
 import '../common/form_fields.dart';
+import '../common/new_password.dart';
 
-/// Retail shops: add, edit, activate/deactivate, service areas and logins (FR-001..FR-004).
+/// Retail shops: add, edit, activate/deactivate and logins (FR-001..FR-004).
 class RetailersScreen extends StatefulWidget {
   const RetailersScreen({super.key});
 
@@ -46,7 +48,7 @@ class _RetailersScreenState extends State<RetailersScreen> {
                 child: ListTile(
                   title: Text('${r.shopName} (${r.code})'),
                   subtitle: Text(
-                    '${r.contactPerson} · ${r.contactMobile}\n${r.pincode} · ${r.openingTime.substring(0, 5)}-${r.closingTime.substring(0, 5)}',
+                    '${r.contactPerson} · ${r.contactMobile}\n${r.openingTime.substring(0, 5)}-${r.closingTime.substring(0, 5)}',
                   ),
                   isThreeLine: true,
                   trailing: StatusChip(r.status, prefix: 'rstatus'),
@@ -92,7 +94,7 @@ class _RetailerDetailScreenState extends State<RetailerDetailScreen> {
                     InfoRow(context.tr('batch.status'), context.tr('rstatus.${r.status}')),
                     InfoRow(context.tr('ret.person'), r.contactPerson),
                     InfoRow(context.tr('login.mobile'), r.contactMobile),
-                    InfoRow(context.tr('ret.address'), '${r.address}, ${r.pincode}'),
+                    InfoRow(context.tr('ret.address'), r.address),
                     InfoRow(
                       context.tr('ret.hours'),
                       '${r.openingTime.substring(0, 5)} - ${r.closingTime.substring(0, 5)}',
@@ -123,7 +125,7 @@ class _RetailerDetailScreenState extends State<RetailerDetailScreen> {
                   ),
               ],
             ),
-            if (owner) ...[_ServiceAreas(retailerId: r.id), _ShopUsers(retailerId: r.id)],
+            if (owner) ...[_ShopUsers(retailerId: r.id)],
           ],
         ),
       ),
@@ -146,14 +148,41 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
   late final _person = TextEditingController(text: r?.contactPerson);
   late final _mobile = TextEditingController(text: r?.contactMobile);
   late final _address = TextEditingController(text: r?.address);
-  late final _pincode = TextEditingController(text: r?.pincode);
-  late final _location = LocationController(r == null ? null : LatLng(r!.latitude, r!.longitude));
+  final _password = TextEditingController();
+  late final _location = LocationController(
+    r == null ? null : Spot(LatLng(r!.latitude, r!.longitude), area: r!.address, pincode: r!.pincode),
+  );
   late final _radius = TextEditingController(text: (r?.serviceRadiusKm ?? 3).toString());
   late TimeOfDay _open = _parse(r?.openingTime) ?? const TimeOfDay(hour: 7, minute: 0);
   late TimeOfDay _close = _parse(r?.closingTime) ?? const TimeOfDay(hour: 21, minute: 0);
   late bool _auto = r?.autoAccept ?? false;
   late bool _active = r?.active ?? true;
   bool _saving = false;
+
+  /// The address last filled in from the map; the owner's own text is never replaced.
+  String _filled = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _location.addListener(_fillAddress);
+  }
+
+  @override
+  void dispose() {
+    _location.dispose();
+    for (final c in [_shop, _person, _mobile, _address, _password, _radius]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  void _fillAddress() {
+    final spot = _location.value;
+    if (spot == null || _address.text != _filled) return;
+    final text = [if (!spot.area.startsWith(spot.name)) spot.name, spot.area].where((t) => t.isNotEmpty).join(', ');
+    if (text.isNotEmpty) _address.text = _filled = text.length > 300 ? text.substring(0, 300) : text;
+  }
 
   static TimeOfDay? _parse(String? s) {
     if (s == null || s.length < 5) return null;
@@ -163,25 +192,24 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
   static String _fmt(TimeOfDay t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}:00';
 
   Future<void> _save() async {
-    if (!_form.currentState!.validate()) return;
+    if (!_location.ready(context) || !_form.currentState!.validate()) return;
     setState(() => _saving = true);
-    final ok = await _location.confirm(context, _pincode.text.trim());
-    if (!mounted) return;
-    if (!ok) return setState(() => _saving = false);
-    final point = _location.point!;
+    final spot = _location.value!;
+    final point = spot.point;
     final body = {
       'shopName': _shop.text.trim(),
       'contactPerson': _person.text.trim(),
       'contactMobile': _mobile.text.trim(),
       'address': _address.text.trim(),
-      'pincode': _pincode.text.trim(),
-      'latitude': double.parse(point.latitude.toStringAsFixed(7)),
-      'longitude': double.parse(point.longitude.toStringAsFixed(7)),
+      'pincode': spot.pincode,
+      'latitude': double.parse(point.latitude.toStringAsFixed(6)),
+      'longitude': double.parse(point.longitude.toStringAsFixed(6)),
       'serviceRadiusKm': double.parse(_radius.text.trim()),
       'openingTime': _fmt(_open),
       'closingTime': _fmt(_close),
       'autoAccept': _auto,
       'status': _active ? 'ACTIVE' : 'INACTIVE',
+      if (r == null) 'loginPassword': _password.text,
     };
     try {
       final j = r == null
@@ -215,6 +243,7 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          LocationField(controller: _location, radius: _radius),
           Field(_shop, 'ret.shopName', required: true, maxLength: 120),
           Field(_person, 'ret.person', required: true, maxLength: 100),
           Field(
@@ -225,16 +254,20 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
             maxLength: 10,
             validator: (v) => mobileRegex.hasMatch(v) ? null : context.tr('login.mobile.invalid'),
           ),
+          if (r == null) ...[
+            Field(
+              _password,
+              'ret.loginPassword',
+              required: true,
+              maxLength: 72,
+              validator: (v) => v.length < 8 ? context.tr('ret.passwordShort') : null,
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(context.tr('ret.loginHint'), style: Theme.of(context).textTheme.bodySmall),
+            ),
+          ],
           Field(_address, 'ret.address', required: true, maxLength: 300, maxLines: 2),
-          Field(
-            _pincode,
-            'addr.pincode',
-            required: true,
-            number: true,
-            maxLength: 6,
-            validator: (v) => pincodeRegex.hasMatch(v) ? null : context.tr('addr.pincodeInvalid'),
-          ),
-          LocationField(controller: _location, pincode: _pincode),
           Field(
             _radius,
             'ret.radiusKm',
@@ -290,84 +323,6 @@ class _RetailerFormScreenState extends State<RetailerFormScreen> {
   );
 }
 
-/// PIN codes the shop delivers to.
-class _ServiceAreas extends StatefulWidget {
-  const _ServiceAreas({required this.retailerId});
-  final int retailerId;
-
-  @override
-  State<_ServiceAreas> createState() => _ServiceAreasState();
-}
-
-class _ServiceAreasState extends State<_ServiceAreas> {
-  List<Map<String, dynamic>>? _areas;
-
-  @override
-  void initState() {
-    super.initState();
-    _load();
-  }
-
-  Future<void> _load() async {
-    final j = await guard(context, () => context.api.get('/admin/retailers/${widget.retailerId}/service-areas'));
-    if (j != null && mounted) setState(() => _areas = (j as List).cast<Map<String, dynamic>>());
-  }
-
-  Future<void> _save(List<Map<String, dynamic>> areas) async {
-    final body = [
-      for (final a in areas) {'pincode': a['pincode'], 'locality': a['locality']},
-    ];
-    final j = await guard(
-      context,
-      () => context.api.put('/admin/retailers/${widget.retailerId}/service-areas', body: body),
-    );
-    if (j != null && mounted) setState(() => _areas = (j as List).cast<Map<String, dynamic>>());
-  }
-
-  Future<void> _add() async {
-    final pin = await askText(context, context.tr('addr.pincode'), maxLength: 6);
-    if (pin == null || !mounted) return;
-    if (!pincodeRegex.hasMatch(pin)) {
-      showSnack(context, context.tr('addr.pincodeInvalid'));
-      return;
-    }
-    await _save([
-      ...?_areas?.where((a) => asBool(a['active'] ?? true)),
-      {'pincode': pin, 'locality': null},
-    ]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final areas = (_areas ?? const []).where((a) => asBool(a['active'] ?? true)).toList();
-    return Card(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          ListTile(
-            title: Text(context.tr('ret.areas')),
-            subtitle: Text(context.tr('ret.areasHint')),
-            trailing: IconButton(icon: const Icon(Icons.add), onPressed: _add),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-            child: Wrap(
-              spacing: 6,
-              children: [
-                for (final a in areas)
-                  InputChip(
-                    label: Text('${a['pincode']}${a['locality'] == null ? '' : ' · ${a['locality']}'}'),
-                    onDeleted: areas.length <= 1 ? null : () => _save(areas.where((x) => x != a).toList()),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// Logins for the shop (shopkeeper and helpers).
 class _ShopUsers extends StatefulWidget {
   const _ShopUsers({required this.retailerId});
@@ -414,7 +369,12 @@ class _ShopUsersState extends State<_ShopUsers> {
             leading: const Icon(Icons.person_outline),
             title: Text('${u['fullName']}'),
             subtitle: Text('${u['mobile']}'),
-            trailing: Text('${u['status']}'),
+            trailing: IconButton(
+              tooltip: context.tr('ret.newPassword'),
+              icon: const Icon(Icons.lock_reset),
+              onPressed: () =>
+                  setNewPassword(context, '/admin/retailers/${widget.retailerId}/users/${u['id']}/password'),
+            ),
           ),
       ],
     ),
