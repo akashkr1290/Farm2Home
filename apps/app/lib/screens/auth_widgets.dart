@@ -17,7 +17,7 @@ class AuthPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(actions: const [LanguageButton(), SizedBox(width: 8)]),
+    appBar: AppBar(actions: const [ThemeButton(), LanguageButton(), SizedBox(width: 8)]),
     body: SafeArea(
       child: ListView(
         padding: const EdgeInsets.only(bottom: 24),

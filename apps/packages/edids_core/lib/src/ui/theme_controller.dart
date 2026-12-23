@@ -49,6 +49,21 @@ class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
 
 String _name(LocaleController l, ThemeMode m) => l.t('theme.${m.name}');
 
+/// Sun or moon that switches between light and dark, for the app bar of the login screens.
+class ThemeButton extends StatelessWidget {
+  const ThemeButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final other = SoftColors.dark ? ThemeMode.light : ThemeMode.dark;
+    return TextButton.icon(
+      onPressed: () => ThemeController.instance.set(other),
+      icon: Icon(SoftColors.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined, size: 20),
+      label: Text(_name(context.locale, other)),
+    );
+  }
+}
+
 /// Opens [ThemeScreen]; used in every role's menu.
 class ThemeTile extends StatelessWidget {
   const ThemeTile({super.key});
