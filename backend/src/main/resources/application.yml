@@ -89,6 +89,12 @@ edids:
     # the map opens here (Nawada, Bihar) until a place is searched
     center-latitude: 24.8867
     center-longitude: 85.5436
+  # Google Maps is used when both keys are set; otherwise OpenStreetMap (settings above)
+  google-maps:
+    server-key: ${GOOGLE_MAPS_SERVER_KEY:}
+    web-key: ${GOOGLE_MAPS_WEB_KEY:}
+    places-url: https://places.googleapis.com
+    geocode-url: https://maps.googleapis.com
   fcm:
     project-id: ${FCM_PROJECT_ID:}
     credentials-file: ${FCM_CREDENTIALS_FILE:}
@@ -97,6 +103,8 @@ edids:
     key-secret: ${RAZORPAY_KEY_SECRET:}
     webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
   bootstrap:
+    admin-mobile: ${ADMIN_MOBILE:}
+    admin-email: ${ADMIN_EMAIL:}
     owner-mobile: ${OWNER_MOBILE:}
     owner-password: ${OWNER_PASSWORD:}
     owner-email: ${OWNER_EMAIL:}
