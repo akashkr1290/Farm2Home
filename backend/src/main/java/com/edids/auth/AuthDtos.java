@@ -10,7 +10,7 @@ public final class AuthDtos {
     private AuthDtos() {}
 
     public static final String MOBILE = "^[6-9][0-9]{9}$";
-    public static final String ROLE = "^(CUSTOMER|RETAILER|OWNER|FARM_STAFF)$";
+    public static final String ROLE = "^(CUSTOMER|RETAILER|OWNER|FARM_STAFF|ADMIN)$";
 
     public record OtpSend(@NotBlank @Pattern(regexp = MOBILE, message = "must be a valid 10-digit mobile") String mobile,
                           @NotBlank @Pattern(regexp = ROLE) String role) {}

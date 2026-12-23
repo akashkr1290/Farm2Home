@@ -7,13 +7,18 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
-/** Owner-configurable business settings (FR-009). */
+/** Business settings (FR-009). The owner sees prices and delivery text; order rules belong to the admin. */
 @Service
 public class SettingsService {
-    private final JdbcClient db;
+    private static final Set<String> OWNER_KEYS =
+            Set.of("min_order_value", "delivery_charge", "free_delivery_above", "expected_delivery_text");
 
-    public SettingsService(JdbcClient db) { this.db = db; }
+    private final JdbcClient db;
+    private final Audit audit;
+
+    public SettingsService(JdbcClient db, Audit audit) { this.db = db; this.audit = audit; }
 
     public String get(String key, String def) {
         return db.sql("SELECT value FROM settings WHERE setting_key = ?").param(key)
@@ -31,13 +36,20 @@ public class SettingsService {
         return m;
     }
 
+    public Map<String, String> visibleTo(String role) {
+        Map<String, String> m = all();
+        if (!"ADMIN".equals(role)) m.keySet().retainAll(OWNER_KEYS);
+        return m;
+    }
+
     @Transactional
-    public void update(Map<String, String> values, long userId) {
-        Map<String, String> known = all();
+    public void update(Map<String, String> values, long userId, String role) {
+        Map<String, String> known = visibleTo(role);
         values.forEach((k, v) -> {
             if (!known.containsKey(k)) throw ApiException.badRequest("Unknown setting: " + k);
             if (v == null || v.isBlank() || v.length() > 500) throw ApiException.badRequest("Invalid value for " + k);
             db.sql("UPDATE settings SET value = ?, updated_by = ? WHERE setting_key = ?").params(v.trim(), userId, k).update();
+            audit.log(userId, "SETTING_UPDATE", k, null, Map.of("value", known.get(k)), Map.of("value", v.trim()));
         });
     }
 }

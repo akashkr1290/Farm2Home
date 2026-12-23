@@ -5,6 +5,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchy;
+import org.springframework.security.access.hierarchicalroles.RoleHierarchyImpl;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -32,6 +34,7 @@ public class SecurityConfig {
                         "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
                 .requestMatchers("/actuator/prometheus").permitAll() // only reachable on the internal network (nginx blocks it)
+                .requestMatchers("/api/v1/admin/accounts/**", "/api/v1/admin/system", "/api/v1/admin/audit-logs").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("OWNER", "FARM_STAFF")
                 .requestMatchers("/api/v1/retailer/**").hasRole("RETAILER")
                 .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")
@@ -56,6 +59,10 @@ public class SecurityConfig {
         res.setContentType(MediaType.APPLICATION_JSON_VALUE);
         om.writeValue(res.getOutputStream(), b);
     }
+
+    /** The admin can do everything the owner can, and the owner everything the farm staff can. */
+    @Bean
+    static RoleHierarchy roleHierarchy() { return RoleHierarchyImpl.fromHierarchy("ROLE_ADMIN > ROLE_OWNER > ROLE_FARM_STAFF"); }
 
     @Bean
     PasswordEncoder passwordEncoder() { return new BCryptPasswordEncoder(11); }

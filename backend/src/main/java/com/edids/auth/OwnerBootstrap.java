@@ -9,25 +9,41 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** Creates the first owner account from environment variables when none exists. */
+/** Creates the first owner and the admin from environment variables when they do not exist. */
 @Component
 public class OwnerBootstrap implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(OwnerBootstrap.class);
     private final JdbcClient db;
     private final PasswordEncoder encoder;
-    private final String mobile, password, name, email;
+    private final String mobile, password, name, email, adminMobile, adminEmail;
 
     public OwnerBootstrap(JdbcClient db, PasswordEncoder encoder,
                           @Value("${edids.bootstrap.owner-mobile:}") String mobile,
                           @Value("${edids.bootstrap.owner-password:}") String password,
                           @Value("${edids.bootstrap.owner-name:Farm Owner}") String name,
-                          @Value("${edids.bootstrap.owner-email:}") String email) {
+                          @Value("${edids.bootstrap.owner-email:}") String email,
+                          @Value("${edids.bootstrap.admin-mobile:}") String adminMobile,
+                          @Value("${edids.bootstrap.admin-email:}") String adminEmail) {
         this.db = db; this.encoder = encoder; this.mobile = mobile; this.password = password; this.name = name;
-        this.email = email.trim();
+        this.email = email.trim(); this.adminMobile = adminMobile.trim(); this.adminEmail = adminEmail.trim();
     }
 
     @Override
     public void run(ApplicationArguments args) {
+        createAdmin();
+        createOwner();
+    }
+
+    /** The admin starts without a password and sets one with "Forgot password", so it never passes through a terminal. */
+    private void createAdmin() {
+        if (adminMobile.isBlank() || adminEmail.isBlank()) return;
+        if (db.sql("SELECT COUNT(*) FROM users WHERE role = 'ADMIN'").query(Integer.class).single() > 0) return;
+        db.sql("INSERT INTO users (role, full_name, mobile, email, email_verified) VALUES ('ADMIN', 'Admin', ?, ?, TRUE)")
+                .params(adminMobile, adminEmail).update();
+        log.info("Admin account created; set its password in the app with \"Forgot password\"");
+    }
+
+    private void createOwner() {
         int owners = db.sql("SELECT COUNT(*) FROM users WHERE role = 'OWNER'").query(Integer.class).single();
         if (owners > 0) {
             addRecoveryEmail();

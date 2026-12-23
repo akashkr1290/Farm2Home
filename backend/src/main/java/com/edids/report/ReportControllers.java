@@ -47,18 +47,13 @@ public class ReportControllers {
         }
 
         @GetMapping("/settings")
-        public Map<String, String> settings() { return settings.all(); }
+        public Map<String, String> settings() { return settings.visibleTo(AuthUser.current().role()); }
 
         @PutMapping("/settings")
         public Map<String, String> update(@RequestBody Map<String, String> values) {
-            settings.update(values, AuthUser.current().id());
-            return settings.all();
-        }
-
-        @GetMapping("/audit-logs")
-        public List<Map<String, Object>> audit(@RequestParam(required = false) String entity) {
-            return db.sql("SELECT id, user_id AS userId, action, entity, entity_id AS entityId, old_value AS oldValue, new_value AS newValue, created_at AS createdAt FROM audit_logs WHERE (:e IS NULL OR entity = :e) ORDER BY id DESC LIMIT 200")
-                    .param("e", entity).query().listOfRows();
+            AuthUser me = AuthUser.current();
+            settings.update(values, me.id(), me.role());
+            return settings.visibleTo(me.role());
         }
 
         @GetMapping("/customers")
