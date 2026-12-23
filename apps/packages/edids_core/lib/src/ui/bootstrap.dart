@@ -6,6 +6,8 @@ import '../offline_cache.dart';
 import '../session.dart';
 import 'app_scope.dart';
 import 'soft.dart';
+import 'theme.dart';
+import 'theme_controller.dart';
 
 /// Everything an app needs before the first screen: saved login, language, cache.
 class AppServices {
@@ -18,7 +20,7 @@ class AppServices {
     final sessions = SessionStore();
     final locale = LocaleController();
     final cache = await OfflineCache.open();
-    await Future.wait([sessions.load(), locale.load()]);
+    await Future.wait([sessions.load(), locale.load(), ThemeController.instance.load()]);
     return AppServices._(ApiClient(sessions, cache), locale);
   }
 }
@@ -29,7 +31,6 @@ class EdidsApp extends StatelessWidget {
     super.key,
     required this.services,
     required this.titleKey,
-    required this.theme,
     required this.home,
     this.wrap,
     this.navigatorKey,
@@ -37,7 +38,6 @@ class EdidsApp extends StatelessWidget {
 
   final AppServices services;
   final String titleKey;
-  final ThemeData theme;
   final Widget home;
 
   /// Wraps the navigator, so app-wide scopes are visible on every pushed screen.
@@ -51,12 +51,14 @@ class EdidsApp extends StatelessWidget {
     api: services.api,
     locale: services.locale,
     child: ListenableBuilder(
-      listenable: services.locale,
+      listenable: Listenable.merge([services.locale, ThemeController.instance]),
       builder: (context, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
         title: services.locale.t(titleKey),
         navigatorKey: navigatorKey,
-        theme: theme,
+        theme: edidsTheme(),
+        // the colours are read while building, so fading between themes would mix them
+        themeAnimationDuration: Duration.zero,
         locale: services.locale.locale,
         supportedLocales: const [Locale('hi', 'IN'), Locale('en', 'IN')],
         localizationsDelegates: GlobalMaterialLocalizations.delegates,

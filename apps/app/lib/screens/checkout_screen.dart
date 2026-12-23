@@ -214,7 +214,7 @@ Future<void> onOrderPlaced(BuildContext context, Order order) => showDialog<void
   context: context,
   barrierDismissible: false,
   builder: (c) => AlertDialog(
-    icon: Icon(Icons.check_circle, color: Colors.green.shade700, size: 56),
+    icon: Icon(Icons.check_circle, color: SoftColors.good, size: 56),
     title: Text(context.tr('cart.placed')),
     content: Text(context.tr('cart.placedBody', {'no': order.orderNo, 'shop': order.shopName ?? ''})),
     actions: [FilledButton(onPressed: () => Navigator.pop(c), child: Text(context.tr('ok')))],

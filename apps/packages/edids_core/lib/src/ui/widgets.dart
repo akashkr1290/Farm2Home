@@ -4,6 +4,7 @@ import '../api_client.dart';
 import '../api_exception.dart';
 import '../models/order.dart';
 import 'app_scope.dart';
+import 'soft.dart';
 import 'format.dart';
 
 /// Friendly text for an error.
@@ -216,10 +217,10 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final color = switch (status) {
-      OrderStatus.delivered || 'PAID' || 'RECEIVED' || 'ACTIVE' => Colors.green.shade700,
+      OrderStatus.delivered || 'PAID' || 'RECEIVED' || 'ACTIVE' => SoftColors.good,
       OrderStatus.cancelled || OrderStatus.failed || 'FAILED' || 'INACTIVE' || 'EXPIRED' => cs.error,
-      OrderStatus.out || 'DISPATCHED' || 'IN_TRANSIT' => Colors.blue.shade700,
-      _ => Colors.orange.shade800,
+      OrderStatus.out || 'DISPATCHED' || 'IN_TRANSIT' => SoftColors.info,
+      _ => SoftColors.warn,
     };
     final label = context.tr('$prefix.$status');
     return Container(

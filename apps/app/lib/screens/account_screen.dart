@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'addresses_screen.dart';
 import 'orders_screen.dart';
 
-/// Profile, addresses, language, notifications and logout.
+/// Profile, addresses, language, theme, notifications and logout.
 class AccountScreen extends StatelessWidget {
   const AccountScreen({super.key});
 
@@ -53,6 +53,7 @@ class AccountScreen extends StatelessWidget {
               },
             ),
           ),
+          const ThemeTile(),
           const Divider(),
           ListTile(
             leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),

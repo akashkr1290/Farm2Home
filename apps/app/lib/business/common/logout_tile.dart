@@ -1,7 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Language switch and logout, used in both role menus.
+/// Language, theme and logout, used in both role menus.
 class SettingsTiles extends StatelessWidget {
   const SettingsTiles({super.key});
 
@@ -20,6 +20,7 @@ class SettingsTiles extends StatelessWidget {
           onSelectionChanged: (v) => context.locale.set(v.first),
         ),
       ),
+      const ThemeTile(),
       ListTile(
         leading: Icon(Icons.logout, color: Theme.of(context).colorScheme.error),
         title: Text(context.tr('logout')),

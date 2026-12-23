@@ -160,7 +160,7 @@ class _Header extends StatelessWidget {
                   children: [
                     Icon(
                       i <= step ? Icons.check_circle : Icons.radio_button_unchecked,
-                      color: i <= step ? Colors.green.shade700 : cs.outline,
+                      color: i <= step ? SoftColors.good : cs.outline,
                       size: 22,
                     ),
                     const SizedBox(width: 8),

@@ -1,20 +1,35 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Colours of the "Amber Gold" look.
+/// Colours of the "Amber Gold" look, in the light or the dark theme.
 abstract final class SoftColors {
-  static const base = Color(0xFFE6E9F0);
-  static const raised = Color(0xFFECEEF3);
-  static const sunken = Color(0xFFDFE3EB);
-  static const line = Color(0xFFD3D8E2);
-  static const ink = Color(0xFF26282E);
-  static const muted = Color(0xFF666C78);
-  static const gold = Color(0xFFE3A008);
+  /// Set by the app before it builds, see [ThemeController].
+  static bool dark = false;
 
-  /// Gold that is dark enough to read as text on the light background.
-  static const goldDark = Color(0xFF965F00);
-  static const goldTint = Color(0xFFF7E6BD);
-  static const shade = Color(0xFFB4BCCB);
+  static Color _pick(int light, int night) => Color(dark ? night : light);
 
+  static Color get base => _pick(0xFFE6E9F0, 0xFF16181D);
+  static Color get raised => _pick(0xFFECEEF3, 0xFF1F2229);
+  static Color get sunken => _pick(0xFFDFE3EB, 0xFF2A2E37);
+  static Color get line => _pick(0xFFD3D8E2, 0xFF3A3F4A);
+  static Color get ink => _pick(0xFF26282E, 0xFFECEEF3);
+  static Color get muted => _pick(0xFF666C78, 0xFFA3A9B6);
+  static Color get gold => _pick(0xFFE3A008, 0xFFF2C654);
+
+  /// Gold that reads as text on the background.
+  static Color get goldDark => _pick(0xFF965F00, 0xFFF2C654);
+  static Color get goldTint => _pick(0xFFF7E6BD, 0xFF4A3B17);
+
+  /// The dark and the light side of raised and pressed shapes.
+  static Color get shade => _pick(0xFFB4BCCB, 0xFF08090B);
+  static Color get shine => _pick(0xFFFFFFFF, 0xFF2D323C);
+
+  static Color get good => _pick(0xFF388E3C, 0xFF81C784);
+  static Color get info => _pick(0xFF1976D2, 0xFF90CAF9);
+  static Color get warn => _pick(0xFFEF6C00, 0xFFFFB74D);
+  static Color get bad => _pick(0xFFC62828, 0xFFFF8A80);
+
+  /// Gold behind white text, the same in both themes.
+  static const goldFill = Color(0xFF965F00);
   static const goldGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
@@ -62,7 +77,7 @@ class SoftBorder extends RoundedRectangleBorder {
     canvas.drawRRect(
       box.shift(Offset(-depth, -depth)),
       Paint()
-        ..color = Colors.white.withValues(alpha: 0.85)
+        ..color = SoftColors.shine.withValues(alpha: 0.85)
         ..maskFilter = blur,
     );
     canvas.restore();
@@ -70,7 +85,7 @@ class SoftBorder extends RoundedRectangleBorder {
       box.deflate(0.5),
       Paint()
         ..style = PaintingStyle.stroke
-        ..color = Colors.white.withValues(alpha: 0.7),
+        ..color = SoftColors.shine.withValues(alpha: 0.7),
     );
   }
 
@@ -125,7 +140,7 @@ class SoftInputBorder extends OutlineInputBorder {
         ..color = color
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
     );
-    edge(const Offset(-2, -2), Colors.white);
+    edge(const Offset(-2, -2), SoftColors.shine);
     edge(const Offset(2, 2), SoftColors.shade.withValues(alpha: 0.75));
     canvas.restore();
     if (borderSide.style != BorderStyle.none) {
@@ -136,9 +151,9 @@ class SoftInputBorder extends OutlineInputBorder {
 
 /// Raised box for one icon.
 class SoftIcon extends StatelessWidget {
-  const SoftIcon(this.icon, {super.key, this.color = SoftColors.goldDark, this.size = 46});
+  const SoftIcon(this.icon, {super.key, this.color, this.size = 46});
   final IconData icon;
-  final Color color;
+  final Color? color;
   final double size;
 
   @override
@@ -147,7 +162,7 @@ class SoftIcon extends StatelessWidget {
     shape: const SoftBorder(radius: 15, depth: 3),
     child: SizedBox.square(
       dimension: size,
-      child: Icon(icon, color: color, size: size * 0.5),
+      child: Icon(icon, color: color ?? SoftColors.goldDark, size: size * 0.5),
     ),
   );
 }
@@ -164,20 +179,22 @@ class GlowCard extends StatelessWidget {
     child: ClipRRect(
       borderRadius: BorderRadius.circular(22),
       child: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: RadialGradient(
-            center: Alignment(1.05, -0.5),
+            center: const Alignment(1.05, -0.5),
             radius: 1.1,
-            colors: [Color(0xCCE0A928), Color(0x55F0CC72), Color(0x00F0CC72)],
-            stops: [0, 0.45, 1],
+            colors: SoftColors.dark
+                ? const [Color(0x66E0A928), Color(0x22F0CC72), Color(0x00F0CC72)]
+                : const [Color(0xCCE0A928), Color(0x55F0CC72), Color(0x00F0CC72)],
+            stops: const [0, 0.45, 1],
           ),
         ),
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: RadialGradient(
-              center: Alignment(-0.6, 1.5),
+              center: const Alignment(-0.6, 1.5),
               radius: 0.9,
-              colors: [Color(0x66F2C654), Color(0x00F2C654)],
+              colors: [Color(SoftColors.dark ? 0x22F2C654 : 0x66F2C654), const Color(0x00F2C654)],
             ),
           ),
           child: SizedBox(
@@ -198,7 +215,7 @@ class SoftPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-    decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(12)),
+    decoration: BoxDecoration(color: SoftColors.shine.withValues(alpha: 0.88), borderRadius: BorderRadius.circular(12)),
     child: Text(text, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
   );
 }
@@ -275,7 +292,7 @@ class SoftStat extends StatelessWidget {
             textAlign: TextAlign.center,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, height: 1.2, color: SoftColors.muted),
+            style: TextStyle(fontSize: 12, height: 1.2, color: SoftColors.muted),
           ),
         ],
       ),
@@ -312,7 +329,7 @@ class SoftHeader extends StatelessWidget implements PreferredSizeWidget {
                 Text(
                   subtitle!,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: SoftColors.muted),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: SoftColors.muted),
                 ),
             ],
           ),

@@ -141,7 +141,7 @@ class _OwnerOrderDetailState extends State<OwnerOrderDetail> {
               ListTile(
                 leading: Icon(
                   asBool(r['hasStock']) ? Icons.check_circle : Icons.remove_circle_outline,
-                  color: asBool(r['hasStock']) ? Colors.green.shade700 : Theme.of(context).colorScheme.error,
+                  color: asBool(r['hasStock']) ? SoftColors.good : Theme.of(context).colorScheme.error,
                 ),
                 title: Text('${r['shopName']}'),
                 subtitle: Text(

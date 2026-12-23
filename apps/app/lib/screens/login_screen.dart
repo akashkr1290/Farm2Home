@@ -96,7 +96,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
       Card(
         child: ListTile(
-          leading: const Icon(Icons.storefront, color: SoftColors.goldDark),
+          leading: Icon(Icons.storefront, color: SoftColors.goldDark),
           title: Text(context.tr('login.business'), style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text(context.tr('login.businessHint')),
           trailing: const Icon(Icons.chevron_right),

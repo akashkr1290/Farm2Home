@@ -29,7 +29,7 @@ class AuthPage extends StatelessWidget {
               const SizedBox(width: 14),
               Text(
                 context.tr('app.customer'),
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: SoftColors.goldDark),
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: SoftColors.goldDark),
               ),
             ],
           ),
@@ -40,7 +40,7 @@ class AuthPage extends StatelessWidget {
             child: Text(
               subtitle,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: SoftColors.muted),
+              style: TextStyle(color: SoftColors.muted),
             ),
           ),
           ...children,

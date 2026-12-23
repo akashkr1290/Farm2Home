@@ -5,22 +5,27 @@ import 'soft.dart';
 /// "Amber Gold" look: soft raised cards on light grey, gold buttons and accents.
 /// Large text and touch targets for first-time smartphone users (SRS UI requirements).
 ///
+/// Reads [SoftColors], so build it again when the theme changes.
 /// Cards, fields and buttons get the look from here, so screens need no styling of their own.
 ThemeData edidsTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: SoftColors.gold).copyWith(
-    primary: SoftColors.goldDark,
-    onPrimary: Colors.white,
-    primaryContainer: SoftColors.goldTint,
-    onPrimaryContainer: SoftColors.ink,
-    secondaryContainer: SoftColors.goldTint,
-    onSecondaryContainer: SoftColors.ink,
-    surface: SoftColors.base,
-    onSurface: SoftColors.ink,
-    onSurfaceVariant: SoftColors.muted,
-    outline: SoftColors.muted,
-    outlineVariant: SoftColors.line,
-    error: const Color(0xFFC62828),
-  );
+  final scheme =
+      ColorScheme.fromSeed(
+        seedColor: SoftColors.gold,
+        brightness: SoftColors.dark ? Brightness.dark : Brightness.light,
+      ).copyWith(
+        primary: SoftColors.goldDark,
+        onPrimary: SoftColors.dark ? const Color(0xFF26282E) : Colors.white,
+        primaryContainer: SoftColors.goldTint,
+        onPrimaryContainer: SoftColors.ink,
+        secondaryContainer: SoftColors.goldTint,
+        onSecondaryContainer: SoftColors.ink,
+        surface: SoftColors.base,
+        onSurface: SoftColors.ink,
+        onSurfaceVariant: SoftColors.muted,
+        outline: SoftColors.muted,
+        outlineVariant: SoftColors.line,
+        error: SoftColors.bad,
+      );
   final radius = BorderRadius.circular(18);
   const bold = TextStyle(fontSize: 17, fontWeight: FontWeight.w700);
   SoftInputBorder field([Color? ring]) =>
@@ -40,7 +45,7 @@ ThemeData edidsTheme() {
       titleLarge: base.titleLarge?.copyWith(fontWeight: FontWeight.w800),
       headlineSmall: base.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: SoftColors.base,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
@@ -78,7 +83,7 @@ ThemeData edidsTheme() {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),
         backgroundColor: SoftColors.raised,
-        side: const BorderSide(color: Colors.white),
+        side: BorderSide(color: SoftColors.dark ? SoftColors.line : Colors.white),
         shape: RoundedRectangleBorder(borderRadius: radius),
       ),
     ),
@@ -87,33 +92,33 @@ ThemeData edidsTheme() {
         backgroundColor: SoftColors.sunken,
         selectedBackgroundColor: SoftColors.goldTint,
         selectedForegroundColor: SoftColors.ink,
-        side: const BorderSide(color: Colors.white),
+        side: BorderSide(color: SoftColors.dark ? SoftColors.line : Colors.white),
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: SoftColors.goldDark,
+      backgroundColor: SoftColors.goldFill,
       foregroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: radius),
     ),
-    cardTheme: const CardThemeData(
+    cardTheme: CardThemeData(
       color: SoftColors.raised,
       elevation: 0,
-      margin: EdgeInsets.symmetric(horizontal: 16, vertical: 9),
-      shape: SoftBorder(),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      shape: const SoftBorder(),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: SoftColors.raised,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: SoftColors.raised,
       showDragHandle: true,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       shape: RoundedRectangleBorder(borderRadius: radius),
     ),
-    dividerTheme: const DividerThemeData(color: SoftColors.line),
+    dividerTheme: DividerThemeData(color: SoftColors.line),
   );
 }

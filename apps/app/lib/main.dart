@@ -24,7 +24,6 @@ Future<void> main() async {
     EdidsApp(
       services: services,
       titleKey: 'app.customer',
-      theme: edidsTheme(),
       home: const AuthGate(),
       navigatorKey: navigatorKey,
       wrap: (context, navigator) => CustomerScope(state: state, child: navigator),
