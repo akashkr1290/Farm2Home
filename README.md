@@ -125,6 +125,9 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 | `OWNER_EMAIL` | Lets the owner reset a forgotten password |
 | `SMS_PROVIDER=msg91`, `MSG91_*` | OTP and fallback SMS (DLT-approved templates) |
 | `FCM_PROJECT_ID`, `FCM_CREDENTIALS_FILE` | Push notifications |
+| `ADMIN_MOBILE`, `ADMIN_EMAIL` | Admin login, made without a password on the next start: use "Forgot password" on the Admin login. The admin can do everything the owner can, plus logins, all settings, connected services and change history |
+| `GOOGLE_MAPS_SERVER_KEY`, `GOOGLE_MAPS_WEB_KEY` | Google map and place search, used when both are set. Server key: Places API (New) + Geocoding API, limited to the server's IP. Web key: Maps JavaScript API, limited to the website |
+| `GOOGLE_MAPS_ANDROID_KEY` | Google map in the APK, read by `make apk` on the laptop. Maps SDK for Android, limited to the package and SHA-1 that `make apk` prints |
 | `MAP_TILE_URL`, `MAP_ATTRIBUTION`, `GEO_SEARCH_URL`, `GEO_USER_AGENT` | Map pictures and place search. Default: the free OpenStreetMap servers, fine for light use; use a paid provider when traffic grows |
 | `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` | Online payments |
 | `API_DOCS_ENABLED` | Swagger UI on/off (keep `false` in production) |
@@ -132,7 +135,7 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 **Razorpay webhook:** in the Razorpay dashboard add `https://DOMAIN/api/v1/webhooks/razorpay` with events
 `payment.captured`, `payment.failed`, `refund.processed`, `refund.failed` and the same secret as `RAZORPAY_WEBHOOK_SECRET`.
 
-**Business settings** (owner can change in the app, `PUT /api/v1/admin/settings`), defaults from SRS Section 9:
+**Business settings** (the owner can change prices of delivery and the delivery text in the app, the admin all of them, `PUT /api/v1/admin/settings`), defaults from SRS Section 9:
 
 | Key | Default | SRS |
 |---|---|---|
@@ -180,7 +183,8 @@ Base path `/api/v1`, JSON, `Authorization: Bearer <token>`.
 | Everyone | `POST /me/devices`, `GET /me/notifications`, `POST /me/notifications/read`, `GET /public/products` |
 | Customer | `/customer/profile`, `/customer/addresses`, `GET /customer/availability`, `POST /customer/orders` (header `Idempotency-Key`), `GET /customer/orders[/id]`, `POST /customer/orders/{id}/cancel`, `POST /customer/orders/{id}/payments`, `POST /customer/payments/verify` |
 | Retailer | `GET /retailer/me`, `/retailer/inventory`, `POST /retailer/inventory/wastage`, `/retailer/dispatches[/id]`, `POST /retailer/dispatches/{id}/receive`, `/retailer/orders[/id]`, `POST …/accept`, `POST …/status`, `POST …/cannot-fulfil`, `POST …/cod-collection`, `GET /retailer/reports/{type}` |
-| Owner | `/admin/products`, `/admin/batches`, `/admin/inventory/{farm,retailers,block,unblock,write-off,adjust}`, `/admin/stock-transactions`, `/admin/retailers[/id/service-areas,/users]`, `/admin/dispatches[/id/dispatch,cancel,resolve]`, `/admin/orders[/id/reassign,cancel,eligible-retailers]`, `/admin/payments[/id/refund]`, `/admin/dashboard`, `/admin/reports/{sales,cod,dispatch,wastage,demand,delivery-performance,batch-trace}?format=csv`, `/admin/settings`, `/admin/audit-logs`, `/admin/customers` |
+| Owner | `/admin/products`, `/admin/batches`, `/admin/inventory/{farm,retailers,block,unblock,write-off,adjust}`, `/admin/stock-transactions`, `/admin/retailers[/id/users]`, `/admin/dispatches[/id/dispatch,cancel,resolve]`, `/admin/orders[/id/reassign,cancel,eligible-retailers]`, `/admin/payments[/id/refund]`, `/admin/dashboard`, `/admin/reports/{sales,cod,dispatch,wastage,demand,delivery-performance,batch-trace}?format=csv`, `/admin/settings`, `/admin/customers` |
+| Admin | everything of the owner, and `/admin/accounts[/id/enable,disable,password]`, `/admin/system`, `/admin/audit-logs` |
 | Webhook | `POST /webhooks/razorpay` |
 
 Full schema: Swagger UI when `API_DOCS_ENABLED=true`.

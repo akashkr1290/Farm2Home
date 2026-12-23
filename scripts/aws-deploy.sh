@@ -35,9 +35,23 @@ run 'sudo mkdir -p /opt/edids && sudo rm -rf /opt/edids/backend/src'
 git archive --format=tar HEAD -- . ':!apps' | gzip | run 'sudo tar -xz --no-same-owner -C /opt/edids'
 tar -cz -C apps/app/build/web . | run 'sudo find /opt/edids/deploy/web -mindepth 1 ! -name .gitkeep -delete; sudo tar -xz --no-same-owner -C /opt/edids/deploy/web && sudo chmod -R a+rX /opt/edids/deploy/web'
 
-# email settings go through stdin, so no key shows up in a process list
+# the admin login is made once, from the laptop's .env
+if ! grep -Eq '^ADMIN_EMAIL=.' .env 2>/dev/null && [[ -t 0 ]]; then
+  echo "Admin login (only for you). Press Enter to skip."
+  read -rp "Admin mobile number: " m
+  read -rp "Admin email: " e
+  if [[ "$m" =~ ^[6-9][0-9]{9}$ && "$e" == *@*.* ]]; then
+    touch .env && chmod 600 .env
+    { grep -Ev '^ADMIN_(MOBILE|EMAIL)=' .env || true; printf 'ADMIN_MOBILE=%s\nADMIN_EMAIL=%s\n' "$m" "$e"; } > .env.new
+    chmod 600 .env.new && mv .env.new .env
+  else
+    echo "No admin login made. Run make aws again to add it."
+  fi
+fi
+
+# these settings go through stdin, so no key shows up in a process list
 settings() { grep -E "^($1)=." .env 2>/dev/null || true; }
-{ settings 'BREVO_API_KEY|EMAIL_FROM|EMAIL_FROM_NAME'; echo "DOMAIN=$DOMAIN"; } | run 'umask 077; cat > ~/edids-always'
+{ settings 'BREVO_API_KEY|EMAIL_FROM|EMAIL_FROM_NAME|ADMIN_MOBILE|ADMIN_EMAIL|GOOGLE_MAPS_SERVER_KEY|GOOGLE_MAPS_WEB_KEY'; echo "DOMAIN=$DOMAIN"; } | run 'umask 077; cat > ~/edids-always'
 settings 'OWNER_EMAIL|OWNER_MOBILE|OWNER_NAME' | run 'umask 077; cat > ~/edids-first'
 
 # commands inside read from /dev/null, or they would swallow the rest of this script

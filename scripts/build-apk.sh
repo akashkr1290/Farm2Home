@@ -26,10 +26,20 @@ if [[ ! -f "$props" ]]; then
   cp "$keys/farm2home.properties" "$props"
 fi
 
-echo "Building for $API_BASE"
-(cd apps/app && flutter build apk --release --split-per-abi --dart-define=API_BASE="$API_BASE")
+GOOGLE_MAPS_ANDROID_KEY="${GOOGLE_MAPS_ANDROID_KEY:-$(sed -n 's/^GOOGLE_MAPS_ANDROID_KEY=//p' .env 2>/dev/null || true)}"
+export GOOGLE_MAPS_ANDROID_KEY
+google=false
+[[ -z "$GOOGLE_MAPS_ANDROID_KEY" ]] || google=true
+
+echo "Building for $API_BASE (Google map: $google)"
+(cd apps/app && flutter build apk --release --split-per-abi --dart-define=API_BASE="$API_BASE" --dart-define=GOOGLE_MAPS=$google)
 out=apps/app/build/app/outputs/flutter-apk
 cp "$out/app-arm64-v8a-release.apk" Farm2Home.apk
 cp "$out/app-armeabi-v7a-release.apk" Farm2Home-old-phones.apk
 ls -lh Farm2Home.apk Farm2Home-old-phones.apk
+if [[ -f "$keys/farm2home.properties" ]]; then
+  echo "For the Google key: package com.farm2home.farm2home and this fingerprint"
+  KEYPASS=$(sed -n 's/^storePassword=//p' "$keys/farm2home.properties") \
+    keytool -list -v -keystore "$keys/farm2home.jks" -storepass:env KEYPASS 2>/dev/null | grep -m1 'SHA1:' || true
+fi
 [[ ! -d "$keys" ]] || echo "Keep a safe copy of $keys. Without it the installed app can never be updated."
