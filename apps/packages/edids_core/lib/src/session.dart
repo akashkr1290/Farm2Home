@@ -23,7 +23,10 @@ class Session {
   final int? retailerId;
   final String? fullName;
 
-  bool get isOwner => role == 'OWNER';
+  bool get isAdmin => role == 'ADMIN';
+
+  /// The admin can do everything the owner can.
+  bool get isOwner => role == 'OWNER' || isAdmin;
   bool get isStaff => role == 'FARM_STAFF';
   bool get isRetailer => role == 'RETAILER';
   bool get isCustomer => role == 'CUSTOMER';

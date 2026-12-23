@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/logout_tile.dart';
 import 'admin_screens.dart';
+import 'admin_tools.dart';
 import 'dashboard_screen.dart';
 import 'dispatch_screen.dart';
 import 'orders_screen.dart';
@@ -10,7 +11,7 @@ import 'products_screen.dart';
 import 'retailers_screen.dart';
 import 'stock_screen.dart';
 
-/// Farm owner / staff home: Dashboard, Orders, Stock, More.
+/// Farm owner / staff / admin home: Dashboard, Orders, Stock, More.
 class OwnerHome extends StatefulWidget {
   const OwnerHome({super.key});
 
@@ -47,11 +48,12 @@ class _OwnerHomeState extends State<OwnerHome> {
 
 /// Entry for one screen in the More menu.
 class MenuEntry {
-  const MenuEntry(this.icon, this.titleKey, this.builder, {this.ownerOnly = false});
+  const MenuEntry(this.icon, this.titleKey, this.builder, {this.ownerOnly = false, this.adminOnly = false});
   final IconData icon;
   final String titleKey;
   final WidgetBuilder builder;
   final bool ownerOnly;
+  final bool adminOnly;
 }
 
 /// Screens listed under More. Features add their entries here.
@@ -63,6 +65,9 @@ final List<MenuEntry> ownerMenu = [
   MenuEntry(Icons.bar_chart, 'rep.title', (_) => const OwnerReportsScreen(), ownerOnly: true),
   MenuEntry(Icons.people_outline, 'cust.title', (_) => const CustomersScreen(), ownerOnly: true),
   MenuEntry(Icons.settings_outlined, 'set.title', (_) => const SettingsScreen(), ownerOnly: true),
+  MenuEntry(Icons.manage_accounts_outlined, 'admin.accounts', (_) => const AccountsScreen(), adminOnly: true),
+  MenuEntry(Icons.hub_outlined, 'admin.system', (_) => const SystemScreen(), adminOnly: true),
+  MenuEntry(Icons.history, 'admin.history', (_) => const HistoryScreen(), adminOnly: true),
 ];
 
 class OwnerMoreScreen extends StatelessWidget {
@@ -81,7 +86,7 @@ class OwnerMoreScreen extends StatelessWidget {
             subtitle: Text(context.tr('role.${s.role}')),
           ),
           const Divider(),
-          for (final m in ownerMenu.where((m) => !m.ownerOnly || s.isOwner))
+          for (final m in ownerMenu.where((m) => (!m.ownerOnly || s.isOwner) && (!m.adminOnly || s.isAdmin)))
             ListTile(
               leading: Icon(m.icon),
               title: Text(context.tr(m.titleKey)),
