@@ -101,6 +101,10 @@ const Map<String, String> en = {
   'cmp.waiting': 'the shop will give it',
   'cmp.given': 'given',
   'cmp.ownerSays': 'Owner: {text}',
+  'size.PIECE': 'Single egg',
+  'size.PACK_6': 'Pack of 6',
+  'size.PACK_12': 'Pack of 12',
+  'size.TRAY_30': 'Tray of 30',
 };
 
 const Map<String, String> hi = {
@@ -201,4 +205,8 @@ const Map<String, String> hi = {
   'cmp.waiting': 'दुकान से मिलेगा',
   'cmp.given': 'मिल गया',
   'cmp.ownerSays': 'मालिक: {text}',
+  'size.PIECE': 'एक अंडा',
+  'size.PACK_6': '6 का पैक',
+  'size.PACK_12': '12 का पैक',
+  'size.TRAY_30': '30 की ट्रे',
 };

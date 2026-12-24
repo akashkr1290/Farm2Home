@@ -127,6 +127,7 @@ class ReportTable extends StatelessWidget {
       if (v == null) return '';
       if (v is double) return v.toStringAsFixed(2);
       final s = v.toString();
+      if (saleUnits.containsKey(s)) return context.tr('unit.$s');
       final t = DateTime.tryParse(s);
       return t != null && s.length > 10 ? dateTimeText(asUtcTime(s)) : s;
     }

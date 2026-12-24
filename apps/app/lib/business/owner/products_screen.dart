@@ -1,4 +1,5 @@
 import 'package:edids_core/edids_core.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/form_fields.dart';
@@ -45,7 +46,9 @@ class _ProductsScreenState extends State<ProductsScreen> {
               Card(
                 child: ListTile(
                   title: Text(p.localName(context.isHindi)),
-                  subtitle: Text('${context.tr('unit.${p.saleUnit}')} · ${money(p.currentPrice)}'),
+                  subtitle: Text(
+                    [for (final s in p.sizes) '${context.tr('unit.${s.saleUnit}')} ${money(s.price)}'].join(' · '),
+                  ),
                   trailing: StatusChip(p.status, prefix: 'pstatus'),
                   onTap: owner ? () => _open(p) : null,
                 ),
@@ -71,22 +74,30 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   late final _name = TextEditingController(text: p?.name);
   late final _nameHi = TextEditingController(text: p?.nameHi);
   late final _desc = TextEditingController(text: p?.description);
-  late final _price = TextEditingController(text: p?.currentPrice.toStringAsFixed(2));
+
+  /// Price of each size on sale; a size that is switched off keeps its text until the form is closed.
+  late final _prices = {
+    for (final u in saleUnits.keys)
+      u: TextEditingController(text: p?.sizes.where((s) => s.saleUnit == u).firstOrNull?.price.toStringAsFixed(2)),
+  };
+  late final Set<String> _sold = {...?p?.sizes.map((s) => s.saleUnit)};
   late final _low = TextEditingController(text: '${p?.lowStockThreshold ?? 60}');
   late final _expiry = TextEditingController(text: '${p?.nearExpiryDays ?? 3}');
-  late String _unit = p?.saleUnit ?? 'TRAY_30';
   late bool _active = p?.active ?? true;
   bool _saving = false;
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
+    if (_sold.isEmpty) return showSnack(context, context.tr('prod.sizeNeeded'));
     setState(() => _saving = true);
     final body = {
       'name': _name.text.trim(),
       'nameHi': trimOrNull(_nameHi),
       'description': trimOrNull(_desc),
-      'saleUnit': _unit,
-      'price': double.parse(_price.text.trim()),
+      'sizes': [
+        for (final u in saleUnits.keys)
+          if (_sold.contains(u)) {'saleUnit': u, 'price': double.parse(_prices[u]!.text.trim())},
+      ],
       'imageUrl': p?.imageUrl,
       'lowStockThreshold': int.parse(_low.text.trim()),
       'nearExpiryDays': int.parse(_expiry.text.trim()),
@@ -110,6 +121,37 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         : null;
   }
 
+  Widget _sizeRow(String unit) {
+    final on = _sold.contains(unit);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: CheckboxListTile(
+              contentPadding: EdgeInsets.zero,
+              controlAffinity: ListTileControlAffinity.leading,
+              value: on,
+              title: Text(context.tr('size.$unit')),
+              onChanged: (v) => setState(() => v! ? _sold.add(unit) : _sold.remove(unit)),
+            ),
+          ),
+          SizedBox(
+            width: 130,
+            child: TextFormField(
+              controller: _prices[unit],
+              enabled: on,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
+              decoration: const InputDecoration(prefixText: '₹ ', errorMaxLines: 3),
+              validator: (v) => on ? _priceCheck((v ?? '').trim()) : null,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.tr(p == null ? 'prod.add' : 'prod.edit'))),
@@ -126,14 +168,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             validator: (v) => v.length < 2 ? context.tr('required') : null,
           ),
           Field(_nameHi, 'prod.nameHi', maxLength: 60),
-          DropdownButtonFormField<String>(
-            initialValue: _unit,
-            decoration: InputDecoration(labelText: context.tr('prod.unit')),
-            items: [for (final u in saleUnits.keys) DropdownMenuItem(value: u, child: Text(context.tr('unit.$u')))],
-            onChanged: (v) => setState(() => _unit = v!),
-          ),
-          const SizedBox(height: 12),
-          Field(_price, 'prod.price', required: true, decimal: true, validator: _priceCheck),
+          Text(context.tr('prod.sizes'), style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 4),
+          for (final u in saleUnits.keys) _sizeRow(u),
+          Text(context.tr('prod.sizesHint'), style: Theme.of(context).textTheme.bodySmall),
           if (p != null) Text(context.tr('prod.priceNote'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
           Field(_low, 'prod.lowStock', required: true, number: true),
@@ -177,7 +215,11 @@ class _PriceHistory extends StatelessWidget {
           final rows = (snap.data as List).cast<Map<String, dynamic>>();
           return Column(
             children: [
-              for (final r in rows) InfoRow(dateTimeText(asUtcTime(r['effectiveFrom'])), money(asDouble(r['price']))),
+              for (final r in rows)
+                InfoRow(
+                  '${dateTimeText(asUtcTime(r['effectiveFrom']))} · ${context.tr('unit.${r['saleUnit']}')}',
+                  money(asDouble(r['price'])),
+                ),
             ],
           );
         },

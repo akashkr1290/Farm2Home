@@ -1,3 +1,4 @@
+import 'catalog.dart';
 import 'json.dart';
 
 class Address {
@@ -72,11 +73,9 @@ class ProductAvailability {
     required this.productId,
     required this.name,
     this.nameHi,
-    required this.saleUnit,
-    required this.unitSize,
-    required this.price,
     this.imageUrl,
-    required this.availableUnits,
+    required this.availableEggs,
+    required this.sizes,
     this.collectionDate,
     this.bestBeforeDate,
   });
@@ -84,26 +83,23 @@ class ProductAvailability {
   final int productId;
   final String name;
   final String? nameHi;
-  final String saleUnit;
-  final int unitSize;
-  final double price;
   final String? imageUrl;
-  final int availableUnits;
+
+  /// Free eggs in the shop; every size is taken from them.
+  final int availableEggs;
+  final List<ProductSize> sizes;
   final DateTime? collectionDate;
   final DateTime? bestBeforeDate;
 
-  bool get inStock => availableUnits > 0;
   String localName(bool hindi) => hindi && (nameHi?.isNotEmpty ?? false) ? nameHi! : name;
 
   factory ProductAvailability.fromJson(Map<String, dynamic> j) => ProductAvailability(
     productId: asInt(j['productId']),
     name: j['name'] as String,
     nameHi: asStr(j['nameHi']),
-    saleUnit: j['saleUnit'] as String,
-    unitSize: asInt(j['unitSize']),
-    price: asDouble(j['price']),
     imageUrl: asStr(j['imageUrl']),
-    availableUnits: asInt(j['availableUnits']),
+    availableEggs: asInt(j['availableEggs']),
+    sizes: asList(j['sizes'], ProductSize.fromJson),
     collectionDate: asDate(j['collectionDate']),
     bestBeforeDate: asDate(j['bestBeforeDate']),
   );

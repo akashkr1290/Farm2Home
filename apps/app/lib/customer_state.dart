@@ -35,17 +35,21 @@ class CustomerState extends ChangeNotifier {
 
   // ---------------------------------------------------------------- cart
 
-  /// productId -> number of sale units (e.g. 2 trays).
-  final Map<int, int> cart = {};
+  /// Product and size -> how many of it (e.g. 2 trays).
+  final Map<(int productId, String saleUnit), int> cart = {};
 
-  int qty(int productId) => cart[productId] ?? 0;
+  int qty(int productId, String saleUnit) => cart[(productId, saleUnit)] ?? 0;
+
+  /// Eggs of one variety in the cart, all sizes together.
+  int eggs(int productId) =>
+      cart.entries.where((e) => e.key.$1 == productId).fold(0, (n, e) => n + saleUnits[e.key.$2]! * e.value);
   int get cartUnits => cart.values.fold(0, (a, b) => a + b);
 
-  void setQty(int productId, int units) {
+  void setQty(int productId, String saleUnit, int units) {
     if (units <= 0) {
-      cart.remove(productId);
+      cart.remove((productId, saleUnit));
     } else {
-      cart[productId] = units;
+      cart[(productId, saleUnit)] = units;
     }
     notifyListeners();
   }
@@ -55,10 +59,11 @@ class CustomerState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Cart lines priced from the latest availability; drops products no longer offered.
+  /// Cart lines priced from the latest availability; drops products and sizes no longer offered.
   List<CartLine> lines(Availability av) => [
     for (final p in av.products)
-      if (qty(p.productId) > 0) CartLine(p, qty(p.productId)),
+      for (final s in p.sizes)
+        if (qty(p.productId, s.saleUnit) > 0) CartLine(p, s, qty(p.productId, s.saleUnit)),
   ];
 
   Future<Address> save(Address a) async {
@@ -90,13 +95,13 @@ class CustomerScope extends InheritedNotifier<CustomerState> {
 }
 
 class CartLine {
-  CartLine(this.product, this.units);
+  CartLine(this.product, this.size, this.units);
   final ProductAvailability product;
+  final ProductSize size;
   final int units;
 
-  double get total => product.price * units;
-  int get eggs => product.unitSize * units;
-  bool get enoughStock => units <= product.availableUnits;
+  double get total => size.price * units;
+  int get eggs => size.unitSize * units;
 }
 
 /// Bill for the cart, using the shop's delivery rules from availability.
@@ -120,5 +125,9 @@ class Bill {
   double get grandTotal => itemsTotal + deliveryCharge;
   double get shortOfMinimum => (av.minOrderValue ?? 0) - itemsTotal;
   bool get belowMinimum => shortOfMinimum > 0;
-  bool get stockOk => lines.every((l) => l.enoughStock);
+
+  /// Whether the shop has the eggs for all sizes of this variety in the cart.
+  bool enough(ProductAvailability p) =>
+      lines.where((l) => l.product.productId == p.productId).fold(0, (n, l) => n + l.eggs) <= p.availableEggs;
+  bool get stockOk => lines.every((l) => enough(l.product));
 }

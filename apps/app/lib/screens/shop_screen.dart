@@ -7,6 +7,7 @@ import 'account_screen.dart';
 import 'active_orders.dart';
 import 'addresses_screen.dart';
 import 'checkout_screen.dart';
+import 'egg_boxes.dart';
 
 /// Eggs available from the nearest eligible shop for the chosen address (FR-023..FR-025).
 class ShopScreen extends StatefulWidget {
@@ -169,17 +170,11 @@ class _NotServiceable extends StatelessWidget {
         child: AsyncView<List<Product>>(
           load: () => context.api.getCached('/public/products', (j) => asList(j, Product.fromJson)),
           builder: (context, items) => ListView(
-            children: [
-              SectionTitle(context.tr('home.eggs')),
+            padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
+            children: eggSections(context, [
               for (final p in items)
-                Card(
-                  child: ListTile(
-                    leading: Icon(Icons.egg_alt_outlined, color: SoftColors.goldDark),
-                    title: Text(p.localName(context.isHindi)),
-                    subtitle: Text('${context.tr('unit.${p.saleUnit}')} · ${money(p.currentPrice)}'),
-                  ),
-                ),
-            ],
+                for (final s in p.sizes) (size: s, box: EggBox(p.localName(context.isHindi), s, enabled: true)),
+            ]),
           ),
         ),
       ),
@@ -193,17 +188,68 @@ class _Products extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = [...av.products]..sort((a, b) => (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0));
+    final st = CustomerScope.of(context);
+    final inStock = <SizeBox>[], soldOut = <SizeBox>[];
+    for (final p in av.products) {
+      for (final s in p.sizes) {
+        final has = p.availableEggs >= s.unitSize;
+        final q = st.qty(p.productId, s.saleUnit);
+        final box = EggBox(
+          p.localName(context.isHindi),
+          s,
+          enabled: has || q > 0,
+          onTap: () => _details(context, p, s),
+          action: has || q > 0
+              ? QtyStepper(p, s)
+              : Text(
+                  context.tr('shop.outOfStock'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(color: SoftColors.bad, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+        );
+        (has ? inStock : soldOut).add((size: s, box: box));
+      }
+    }
+    final sections = eggSections(context, [...inStock, ...soldOut]);
     return ListView(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 140),
       children: [
         ShopHeader(av),
-        SectionTitle(context.tr('home.eggs')),
-        if (items.isEmpty) EmptyView(text: context.tr('shop.noStock')),
-        for (final p in items) ProductTile(p, trailing: p.inStock ? QtyStepper(p) : null),
+        if (sections.isEmpty) EmptyView(text: context.tr('shop.noStock')),
+        ...sections,
       ],
     );
   }
+
+  /// Freshness and the exact stock, which do not fit in the box.
+  void _details(BuildContext context, ProductAvailability p, ProductSize s) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(p.localName(context.isHindi), style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 12),
+            InfoRow(context.tr('size.${s.saleUnit}'), money(s.price), bold: true),
+            Text(
+              p.availableEggs < s.unitSize
+                  ? context.tr('shop.outOfStock')
+                  : p.availableEggs <= 30
+                  ? context.tr('shop.onlyEggsLeft', {'n': p.availableEggs})
+                  : context.tr('shop.inStock'),
+              style: TextStyle(color: p.availableEggs < s.unitSize ? SoftColors.bad : SoftColors.good),
+            ),
+            if (p.collectionDate != null) Text(context.tr('shop.collected', {'date': dateText(p.collectionDate)})),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// "08:00 PM – 10:00 PM" for a charge that applies only now.
@@ -250,96 +296,51 @@ class ShopHeader extends StatelessWidget {
   }
 }
 
-/// One product with price, freshness and live stock.
-class ProductTile extends StatelessWidget {
-  const ProductTile(this.p, {super.key, this.trailing});
-  final ProductAvailability p;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final low = p.inStock && p.availableUnits <= 5;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Row(
-          children: [
-            Glass(
-              radius: 16,
-              blur: false,
-              child: SizedBox.square(
-                dimension: 56,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.egg_alt_outlined, size: 20, color: SoftColors.goldDark),
-                    Text('${p.unitSize}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(p.localName(context.isHindi), style: Theme.of(context).textTheme.titleMedium),
-                  Text(
-                    '${context.tr('unit.${p.saleUnit}')} · ${money(p.price)}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  if (p.collectionDate != null)
-                    Text(
-                      context.tr('shop.collected', {'date': dateText(p.collectionDate)}),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  Text(
-                    !p.inStock
-                        ? context.tr('shop.outOfStock')
-                        : low
-                        ? context.tr('shop.onlyLeft', {'n': p.availableUnits})
-                        : context.tr('shop.inStock'),
-                    style: TextStyle(color: !p.inStock || low ? cs.error : SoftColors.good, fontSize: 13),
-                  ),
-                ],
-              ),
-            ),
-            ?trailing,
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// - 2 + buttons, limited by live stock.
+/// - 2 + buttons, limited by the eggs left after everything of this variety in the cart.
 class QtyStepper extends StatelessWidget {
-  const QtyStepper(this.p, {super.key});
+  const QtyStepper(this.p, this.size, {super.key});
   final ProductAvailability p;
+  final ProductSize size;
 
   @override
   Widget build(BuildContext context) {
     final st = CustomerScope.of(context);
-    final q = st.qty(p.productId);
+    final q = st.qty(p.productId, size.saleUnit);
+    void set(int n) => st.setQty(p.productId, size.saleUnit, n);
+    final canAdd = q < 500 && p.availableEggs - st.eggs(p.productId) >= size.unitSize;
     if (q == 0) {
-      return FilledButton.tonal(
-        style: FilledButton.styleFrom(minimumSize: const Size(88, 44)),
-        onPressed: () => st.setQty(p.productId, 1),
-        child: Text(context.tr('cart.add')),
+      return SizedBox.expand(
+        child: FilledButton(
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size.zero),
+            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+          ),
+          onPressed: canAdd ? () => set(1) : null,
+          child: Text(context.tr('cart.add'), maxLines: 1),
+        ),
       );
     }
-    return Container(
-      decoration: BoxDecoration(color: SoftColors.goldTint, borderRadius: BorderRadius.circular(24)),
+    Widget button(IconData icon, String label, VoidCallback? onTap) => Expanded(
+      child: Semantics(
+        button: true,
+        label: label,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: SizedBox.expand(child: Icon(icon, size: 18, color: onTap == null ? SoftColors.muted : SoftColors.ink)),
+        ),
+      ),
+    );
+    return Material(
+      color: SoftColors.goldTint,
+      borderRadius: BorderRadius.circular(18),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          IconButton(icon: const Icon(Icons.remove), onPressed: () => st.setQty(p.productId, q - 1)),
-          Text('$q', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          IconButton(
-            icon: const Icon(Icons.add),
-            onPressed: q >= p.availableUnits || q >= 500 ? null : () => st.setQty(p.productId, q + 1),
-          ),
+          button(Icons.remove, context.tr('cart.less'), () => set(q - 1)),
+          Text('$q', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          button(Icons.add, context.tr('cart.more'), canAdd ? () => set(q + 1) : null),
         ],
       ),
     );

@@ -102,10 +102,7 @@ class OrderInfo extends StatelessWidget {
           child: Column(
             children: [
               for (final l in o.items)
-                InfoRow(
-                  '${l.unitCount} × ${l.productName} (${context.tr('eggs', {'n': l.eggQty})})',
-                  money(l.lineTotal),
-                ),
+                InfoRow('${l.text(context.tr)} · ${context.tr('eggs', {'n': l.eggQty})}', money(l.lineTotal)),
               const Divider(),
               InfoRow(context.tr('ord.delivery'), money(o.deliveryCharge)),
               InfoRow(context.tr('total'), money(o.grandTotal), bold: true),

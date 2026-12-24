@@ -75,7 +75,7 @@ class _FinishDeliveryScreenState extends State<FinishDeliveryScreen> {
                       StatusChip(o.status),
                     ],
                   ),
-                  for (final l in o.items) Text('${l.unitCount} × ${l.productName}', style: muted),
+                  for (final l in o.items) Text(l.text(context.tr), style: muted),
                   Text('${money(o.grandTotal)} · ${context.tr('payst.${o.paymentStatus}')}', style: muted),
                 ],
               ),

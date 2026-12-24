@@ -51,15 +51,16 @@ void main() {
           'productId': 1,
           'name': 'Tray',
           'nameHi': 'ट्रे',
-          'saleUnit': 'TRAY_30',
-          'unitSize': 30,
-          'price': 180,
-          'availableUnits': 4,
+          'availableEggs': 25,
+          'sizes': [
+            {'saleUnit': 'TRAY_30', 'unitSize': 30, 'price': 180},
+          ],
         },
       ],
     });
     expect(a.products.single.localName(true), 'ट्रे');
-    expect(a.products.single.inStock, isTrue);
+    expect(a.products.single.availableEggs, 25);
+    expect(a.products.single.sizes.single.price, 180);
   });
 
   test('dispatch totals and discrepancy', () {

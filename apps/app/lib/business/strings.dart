@@ -194,8 +194,6 @@ const Map<String, String> businessEn = {
   'prod.edit': 'Edit variety',
   'prod.name': 'Name (English)',
   'prod.nameHi': 'Name (Hindi)',
-  'prod.unit': 'Sold as',
-  'prod.price': 'Price per unit (₹)',
   'prod.priceInvalid': 'Enter a price like 180 or 180.50',
   'prod.priceNote': 'A new price applies to new orders only. Old orders keep their price.',
   'prod.lowStock': 'Low stock alert below (eggs)',
@@ -364,6 +362,10 @@ const Map<String, String> businessEn = {
   'dc.freeHint': 'Works at every time. 0 = never free',
   'dc.note': 'Two times cannot overlap. New charges apply to new orders only.',
   'dc.saved': 'Delivery charges saved',
+  'prod.sizes': 'Sizes and prices',
+  'prod.sizesHint': 'Untick a size to stop selling it. All sizes use the same egg stock.',
+  'prod.sizeNeeded': 'Choose at least one size',
+  'col.size': 'Size',
 };
 
 const Map<String, String> businessHi = {
@@ -561,8 +563,6 @@ const Map<String, String> businessHi = {
   'prod.edit': 'किस्म बदलें',
   'prod.name': 'नाम (अंग्रेज़ी)',
   'prod.nameHi': 'नाम (हिंदी)',
-  'prod.unit': 'किस रूप में बिकेगा',
-  'prod.price': 'एक यूनिट का दाम (₹)',
   'prod.priceInvalid': '180 या 180.50 जैसा दाम डालें',
   'prod.priceNote': 'नया दाम सिर्फ़ नए ऑर्डर पर लगेगा। पुराने ऑर्डर का दाम नहीं बदलेगा।',
   'prod.lowStock': 'इससे कम अंडे होने पर चेतावनी',
@@ -731,4 +731,8 @@ const Map<String, String> businessHi = {
   'dc.freeHint': 'हर समय लागू। 0 = कभी मुफ़्त नहीं',
   'dc.note': 'दो समय आपस में टकरा नहीं सकते। नया चार्ज सिर्फ़ नए ऑर्डर पर लगेगा।',
   'dc.saved': 'डिलीवरी चार्ज सेव हो गया',
+  'prod.sizes': 'साइज़ और दाम',
+  'prod.sizesHint': 'जो साइज़ नहीं बेचना, उसका टिक हटाएँ। सभी साइज़ एक ही अंडों के स्टॉक से बिकते हैं।',
+  'prod.sizeNeeded': 'कम से कम एक साइज़ चुनें',
+  'col.size': 'साइज़',
 };

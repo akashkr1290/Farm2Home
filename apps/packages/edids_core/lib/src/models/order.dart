@@ -27,17 +27,31 @@ class OrderStatus {
 }
 
 class OrderLine {
-  OrderLine(this.productId, this.productName, this.unitCount, this.eggQty, this.unitPrice, this.lineTotal);
+  OrderLine(
+    this.productId,
+    this.productName,
+    this.saleUnit,
+    this.unitCount,
+    this.eggQty,
+    this.unitPrice,
+    this.lineTotal,
+  );
   final int productId;
   final String productName;
+  final String saleUnit;
   final int unitCount;
   final int eggQty;
   final double unitPrice;
   final double lineTotal;
 
+  /// "2 × Desi egg (Tray of 30)"; pass `context.tr`.
+  String text(String Function(String key) tr) =>
+      '$unitCount × $productName${saleUnit == 'PIECE' ? '' : ' (${tr('unit.$saleUnit')})'}';
+
   factory OrderLine.fromJson(Map<String, dynamic> j) => OrderLine(
     asInt(j['productId']),
     j['productName'] as String,
+    asStr(j['saleUnit']) ?? 'PIECE',
     asInt(j['unitCount']),
     asInt(j['eggQty']),
     asDouble(j['unitPrice']),

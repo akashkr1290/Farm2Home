@@ -2,35 +2,51 @@ import 'package:edids_core/edids_core.dart';
 import 'package:farm2home/customer_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Availability _av(int stock) => Availability.fromJson({
+/// Desi eggs in all sizes, and the number of them left in the shop.
+Availability _av(int eggs) => Availability.fromJson({
   'serviceable': true,
   'minOrderValue': 50,
   'deliveryCharge': 20,
   'freeDeliveryAbove': 200,
   'products': [
-    {'productId': 1, 'name': 'Tray', 'saleUnit': 'TRAY_30', 'unitSize': 30, 'price': 180, 'availableUnits': stock},
-    {'productId': 2, 'name': 'Pack 6', 'saleUnit': 'PACK_6', 'unitSize': 6, 'price': 42, 'availableUnits': 10},
+    {
+      'productId': 1,
+      'name': 'Desi egg',
+      'availableEggs': eggs,
+      'sizes': [
+        {'saleUnit': 'PIECE', 'unitSize': 1, 'price': 8},
+        {'saleUnit': 'PACK_6', 'unitSize': 6, 'price': 42},
+        {'saleUnit': 'PACK_12', 'unitSize': 12, 'price': 80},
+        {'saleUnit': 'TRAY_30', 'unitSize': 30, 'price': 180},
+      ],
+    },
   ],
 });
 
+class _NoApi extends Fake implements ApiClient {}
+
+Bill _bill(Map<String, int> cart, {int eggs = 100}) {
+  final st = CustomerState(_NoApi());
+  cart.forEach((unit, n) => st.setQty(1, unit, n));
+  return Bill(st.lines(_av(eggs)), _av(eggs));
+}
+
 void main() {
   test('delivery charge, free delivery threshold and minimum order', () {
-    final small = Bill([CartLine(_av(5).products[1], 1)], _av(5));
+    final small = _bill({'PACK_6': 1});
     expect(small.itemsTotal, 42);
     expect(small.belowMinimum, isTrue);
     expect(small.deliveryCharge, 20);
+    expect(_bill({'TRAY_30': 1}).grandTotal, 200); // 180 + 20
 
-    final mid = Bill([CartLine(_av(5).products[0], 1)], _av(5));
-    expect(mid.grandTotal, 200); // 180 + 20
-
-    final big = Bill([CartLine(_av(5).products[0], 1), CartLine(_av(5).products[1], 1)], _av(5));
+    final big = _bill({'TRAY_30': 1, 'PACK_6': 1});
     expect(big.itemsTotal, 222);
     expect(big.deliveryCharge, 0); // free at 200 and above, same as backend
   });
 
-  test('cart line flags more units than live stock', () {
-    final av = _av(1);
-    expect(Bill([CartLine(av.products[0], 2)], av).stockOk, isFalse);
-    expect(Bill([CartLine(av.products[0], 1)], av).stockOk, isTrue);
+  test('all sizes of a variety share its eggs', () {
+    expect(_bill({'TRAY_30': 1}, eggs: 25).stockOk, isFalse);
+    expect(_bill({'PACK_12': 2, 'PIECE': 1}, eggs: 25).stockOk, isTrue);
+    expect(_bill({'PACK_12': 2, 'PIECE': 2}, eggs: 25).stockOk, isFalse);
   });
 }

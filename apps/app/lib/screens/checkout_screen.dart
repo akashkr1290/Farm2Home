@@ -58,7 +58,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'paymentMethod': _payment,
           'expectedDeliveryCharge': bill.deliveryCharge,
           'items': [
-            for (final l in bill.lines) {'productId': l.product.productId, 'unitCount': l.units},
+            for (final l in bill.lines)
+              {'productId': l.product.productId, 'saleUnit': l.size.saleUnit, 'unitCount': l.units},
           ],
         },
       );
@@ -136,10 +137,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: ListTile(
               title: Text(l.product.localName(context.isHindi)),
               subtitle: Text(
-                l.enoughStock
-                    ? '${l.units} × ${context.tr('unit.${l.product.saleUnit}')} · ${context.tr('eggs', {'n': l.eggs})}'
-                    : context.tr('shop.onlyLeft', {'n': l.product.availableUnits}),
-                style: l.enoughStock ? null : TextStyle(color: cs.error),
+                bill.enough(l.product)
+                    ? '${l.units} × ${context.tr('size.${l.size.saleUnit}')}'
+                          '${l.size.unitSize == 1 ? '' : ' · ${context.tr('eggs', {'n': l.eggs})}'}'
+                    : context.tr('shop.onlyEggsLeft', {'n': l.product.availableEggs}),
+                style: bill.enough(l.product) ? null : TextStyle(color: cs.error),
               ),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -147,7 +149,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   Text(money(l.total), style: const TextStyle(fontWeight: FontWeight.bold)),
                   IconButton(
                     icon: const Icon(Icons.delete_outline),
-                    onPressed: () => setState(() => st.setQty(l.product.productId, 0)),
+                    onPressed: () => setState(() => st.setQty(l.product.productId, l.size.saleUnit, 0)),
                   ),
                 ],
               ),

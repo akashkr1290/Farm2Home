@@ -248,7 +248,7 @@ class _Bill extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          for (final l in o.items) InfoRow('${l.unitCount} × ${l.productName}', money(l.lineTotal)),
+          for (final l in o.items) InfoRow(l.text(context.tr), money(l.lineTotal)),
           const Divider(),
           InfoRow(context.tr('cart.itemsTotal'), money(o.itemsTotal)),
           InfoRow(context.tr('cart.delivery'), money(o.deliveryCharge)),

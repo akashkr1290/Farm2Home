@@ -44,7 +44,6 @@ const Map<String, String> customerEn = {
   'shop.freeDelivery': 'free delivery',
   'shop.collected': 'Collected on {date}',
   'shop.inStock': 'In stock',
-  'shop.onlyLeft': 'Only {n} left',
   'shop.outOfStock': 'Out of stock',
   'loc.zoomIn': 'Zoom in',
   'loc.zoomOut': 'Zoom out',
@@ -158,6 +157,10 @@ const Map<String, String> customerEn = {
   'sup.closed': 'Support is open for 2 hours after delivery',
   'shop.chargeTime': 'This delivery charge is for {time}',
   'cart.moreForFree': 'Add eggs for {amt} more to get free delivery.',
+  'shop.onlyEggsLeft': 'Only {n} eggs left',
+  'shop.swipe': 'Swipe',
+  'cart.more': 'Add one more',
+  'cart.less': 'Remove one',
 };
 
 const Map<String, String> customerHi = {
@@ -205,7 +208,6 @@ const Map<String, String> customerHi = {
   'shop.freeDelivery': 'मुफ़्त डिलीवरी',
   'shop.collected': '{date} को इकट्ठा किए',
   'shop.inStock': 'स्टॉक में है',
-  'shop.onlyLeft': 'सिर्फ़ {n} बचे',
   'shop.outOfStock': 'स्टॉक खत्म',
   'loc.zoomIn': 'पास से देखें',
   'loc.zoomOut': 'दूर से देखें',
@@ -318,4 +320,8 @@ const Map<String, String> customerHi = {
   'sup.closed': 'सपोर्ट डिलीवरी के बाद 2 घंटे तक खुला रहता है',
   'shop.chargeTime': 'यह डिलीवरी चार्ज {time} का है',
   'cart.moreForFree': '{amt} के अंडे और जोड़ें, डिलीवरी मुफ़्त हो जाएगी।',
+  'shop.onlyEggsLeft': 'सिर्फ़ {n} अंडे बचे',
+  'shop.swipe': 'आगे देखें',
+  'cart.more': 'एक और जोड़ें',
+  'cart.less': 'एक कम करें',
 };
