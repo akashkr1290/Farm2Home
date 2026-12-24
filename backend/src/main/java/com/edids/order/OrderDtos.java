@@ -6,6 +6,7 @@ import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 public final class OrderDtos {
@@ -13,9 +14,11 @@ public final class OrderDtos {
 
     public record ItemReq(@NotNull Long productId, @NotNull @Positive @Max(500) Integer unitCount) {}
 
+    /** {@code expectedDeliveryCharge} is what the customer saw; the order is refused if it has changed since. */
     public record PlaceReq(@NotNull Long addressId,
                            @NotBlank @Pattern(regexp = "COD|ONLINE") String paymentMethod,
-                           @NotEmpty @Size(max = 20) List<@Valid ItemReq> items) {}
+                           @NotEmpty @Size(max = 20) List<@Valid ItemReq> items,
+                           BigDecimal expectedDeliveryCharge) {}
 
     public record StatusReq(@NotBlank @Pattern(regexp = "PREPARING|OUT_FOR_DELIVERY|DELIVERED|DELIVERY_FAILED") String status,
                             @Pattern(regexp = "CUSTOMER_UNAVAILABLE|WRONG_ADDRESS|REFUSED|DAMAGED|OTHER") String failureReason,
@@ -66,5 +69,6 @@ public final class OrderDtos {
 
     public record Availability(boolean serviceable, Long retailerId, String shopName, Double distanceKm, String expectedDelivery,
                                BigDecimal minOrderValue, BigDecimal deliveryCharge, BigDecimal freeDeliveryAbove,
+                               LocalTime chargeFrom, LocalTime chargeUntil,
                                List<ProductAvailability> products, String message) {}
 }

@@ -156,6 +156,8 @@ const Map<String, String> customerEn = {
   'sup.thanks': 'Complaint sent. The owner will answer here.',
   'sup.left': 'Time left: {t}',
   'sup.closed': 'Support is open for 2 hours after delivery',
+  'shop.chargeTime': 'This delivery charge is for {time}',
+  'cart.moreForFree': 'Add eggs for {amt} more to get free delivery.',
 };
 
 const Map<String, String> customerHi = {
@@ -314,4 +316,6 @@ const Map<String, String> customerHi = {
   'sup.thanks': 'शिकायत भेज दी गई। मालिक यहीं जवाब देंगे।',
   'sup.left': 'समय बचा है: {t}',
   'sup.closed': 'सपोर्ट डिलीवरी के बाद 2 घंटे तक खुला रहता है',
+  'shop.chargeTime': 'यह डिलीवरी चार्ज {time} का है',
+  'cart.moreForFree': '{amt} के अंडे और जोड़ें, डिलीवरी मुफ़्त हो जाएगी।',
 };

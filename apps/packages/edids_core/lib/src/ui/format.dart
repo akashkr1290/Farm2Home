@@ -18,3 +18,9 @@ int daysLeft(DateTime d) {
 
 final mobileRegex = RegExp(r'^[6-9][0-9]{9}$');
 final pincodeRegex = RegExp(r'^[0-9]{6}$');
+
+/// "20:00:00" as "08:00 PM".
+String clockText(String hms) {
+  final p = hms.split(':');
+  return timeText(DateTime(2000, 1, 1, int.parse(p[0]), int.parse(p[1])));
+}

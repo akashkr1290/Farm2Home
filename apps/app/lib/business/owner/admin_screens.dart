@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../common/reports_screen.dart';
 import 'orders_screen.dart';
+import 'delivery_charge_screen.dart';
 
 const ownerReportTypes = ['sales', 'cod', 'dispatch', 'wastage', 'demand', 'delivery-performance', 'batch-trace'];
 
@@ -141,6 +142,8 @@ class SettingsScreen extends StatefulWidget {
 }
 
 class _SettingsScreenState extends State<SettingsScreen> {
+  /// Edited in [DeliveryChargeScreen].
+  static const _ownScreen = {'delivery_charge', 'free_delivery_above'};
   final _view = GlobalKey<AsyncViewState<Map<String, String>>>();
 
   Future<void> _edit(String key, String value) async {
@@ -174,7 +177,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
       load: () => context.api.getCached('/admin/settings', (j) => (j as Map).map((k, v) => MapEntry('$k', '$v'))),
       builder: (context, m) => ListView(
         children: [
-          for (final e in (m.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))
+          ListTile(
+            title: Text(context.tr('dc.title')),
+            subtitle: Text(context.tr('dc.byTime')),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const DeliveryChargeScreen())),
+          ),
+          for (final e
+              in (m.entries.where((e) => !_ownScreen.contains(e.key)).toList()..sort((a, b) => a.key.compareTo(b.key))))
             ListTile(
               title: Text(_label(e.key)),
               subtitle: Text(e.value),

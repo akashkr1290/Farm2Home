@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../customer_state.dart';
 import '../payment.dart';
 import 'orders_screen.dart';
+import 'shop_screen.dart';
 
 /// Review the cart with fresh stock and prices, choose payment, place the order (FR-026..FR-030).
 class CheckoutScreen extends StatefulWidget {
@@ -55,6 +56,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         body: {
           'addressId': st.selected!.id,
           'paymentMethod': _payment,
+          'expectedDeliveryCharge': bill.deliveryCharge,
           'items': [
             for (final l in bill.lines) {'productId': l.product.productId, 'unitCount': l.units},
           ],
@@ -77,7 +79,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       showError(context, e);
-      // stock or shop changed: show the latest numbers
+      // stock, shop or delivery charge changed: show the latest numbers
       if (e.status == 409 || e.status == 422) _refresh();
     } catch (e) {
       if (mounted) showError(context, e);
@@ -158,7 +160,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               children: [
                 InfoRow(context.tr('cart.itemsTotal'), money(bill.itemsTotal)),
                 InfoRow(
-                  context.tr('cart.delivery'),
+                  bill.deliveryCharge > 0 && bill.av.chargeFrom != null
+                      ? '${context.tr('cart.delivery')}\n${chargeTime(bill.av)}'
+                      : context.tr('cart.delivery'),
                   bill.deliveryCharge == 0 ? context.tr('shop.freeDelivery') : money(bill.deliveryCharge),
                 ),
                 const Divider(),
@@ -175,6 +179,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
         ),
+        if (bill.lines.isNotEmpty && !bill.belowMinimum && bill.shortOfFree > 0)
+          Container(
+            margin: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: SoftColors.goldTint, borderRadius: BorderRadius.circular(16)),
+            child: Text(context.tr('cart.moreForFree', {'amt': money(bill.shortOfFree)})),
+          ),
         SectionTitle(context.tr('cart.payment')),
         ..._paymentOptions(context),
         const SizedBox(height: 16),

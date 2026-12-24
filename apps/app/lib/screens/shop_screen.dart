@@ -177,6 +177,9 @@ class _Products extends StatelessWidget {
   }
 }
 
+/// "08:00 PM – 10:00 PM" for a charge that applies only now.
+String chargeTime(Availability av) => '${clockText(av.chargeFrom!)} – ${clockText(av.chargeUntil!)}';
+
 /// Which shop will deliver, how far, how soon, and delivery charges.
 class ShopHeader extends StatelessWidget {
   const ShopHeader(this.av, {super.key});
@@ -208,6 +211,10 @@ class ShopHeader extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Wrap(spacing: 8, runSpacing: 8, children: [for (final l in lines) SoftPill(l)]),
+          if (av.chargeFrom != null) ...[
+            const SizedBox(height: 8),
+            Text(context.tr('shop.chargeTime', {'time': chargeTime(av)}), style: const TextStyle(fontSize: 13)),
+          ],
         ],
       ),
     );

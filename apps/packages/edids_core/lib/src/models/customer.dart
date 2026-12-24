@@ -120,6 +120,8 @@ class Availability {
     this.minOrderValue,
     this.deliveryCharge,
     this.freeDeliveryAbove,
+    this.chargeFrom,
+    this.chargeUntil,
     this.products = const [],
     this.message,
   });
@@ -132,6 +134,10 @@ class Availability {
   final double? minOrderValue;
   final double? deliveryCharge;
   final double? freeDeliveryAbove;
+
+  /// "20:00:00" to "22:00:00" when a special charge applies now; null for the normal charge.
+  final String? chargeFrom;
+  final String? chargeUntil;
   final List<ProductAvailability> products;
   final String? message;
 
@@ -144,6 +150,8 @@ class Availability {
     minOrderValue: asDoubleOrNull(j['minOrderValue']),
     deliveryCharge: asDoubleOrNull(j['deliveryCharge']),
     freeDeliveryAbove: asDoubleOrNull(j['freeDeliveryAbove']),
+    chargeFrom: asStr(j['chargeFrom']),
+    chargeUntil: asStr(j['chargeUntil']),
     products: asList(j['products'], ProductAvailability.fromJson),
     message: asStr(j['message']),
   );

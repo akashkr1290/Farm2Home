@@ -3,6 +3,7 @@ package com.edids.order;
 import com.edids.complaint.ComplaintService;
 import com.edids.common.ApiException;
 import com.edids.common.SettingsService;
+import com.edids.delivery.DeliveryChargeService;
 import com.edids.inventory.InventoryService;
 import com.edids.inventory.InventoryService.Allocation;
 import com.edids.inventory.InventoryService.Ref;
@@ -39,12 +40,13 @@ public class OrderService {
     private final SettingsService settings;
     private final ObjectMapper json;
     private final PhotoService photos;
+    private final DeliveryChargeService charges;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(JdbcClient db, InventoryService inv, AssignmentService assign, PaymentService payments,
-                        NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos) {
+                        NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos, DeliveryChargeService charges) {
         this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
-        this.notify = notify; this.settings = settings; this.json = json; this.photos = photos;
+        this.notify = notify; this.settings = settings; this.json = json; this.photos = photos; this.charges = charges;
     }
 
     record Addr(long id, long userId, String addressLine1, String addressLine2, String landmark, String locality, String city,
@@ -62,16 +64,16 @@ public class OrderService {
 
     // ------------------------------------------------------------------ availability
     public OrderDtos.Availability availability(double lat, double lng) {
-        BigDecimal min = settings.money("min_order_value", "50"), charge = settings.money("delivery_charge", "20"),
-                free = settings.money("free_delivery_above", "200");
+        BigDecimal min = settings.money("min_order_value", "50");
+        DeliveryChargeService.Now d = charges.now();
         String eta = settings.get("expected_delivery_text", "30-60 min");
         var all = assign.eligible(lat, lng, false);
         if (all.isEmpty()) {
-            return new OrderDtos.Availability(false, null, null, null, eta, min, charge, free, List.of(), "NOT_SERVICEABLE");
+            return new OrderDtos.Availability(false, null, null, null, eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "NOT_SERVICEABLE");
         }
         var open = assign.eligible(lat, lng, true);
         if (open.isEmpty()) {
-            return new OrderDtos.Availability(false, null, null, null, eta, min, charge, free, List.of(), "SHOP_CLOSED");
+            return new OrderDtos.Availability(false, null, null, null, eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "SHOP_CLOSED");
         }
         // show the nearest open shop that has any stock; fall back to the nearest one
         AssignmentService.Candidate pick = open.getFirst();
@@ -94,7 +96,7 @@ public class OrderService {
                         avail.getOrDefault(rs.getLong("id"), 0) / rs.getInt("unit_size"),
                         rs.getObject("cdate", LocalDate.class), rs.getObject("bdate", LocalDate.class)))
                 .list();
-        return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), eta, min, charge, free, products, null);
+        return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), products, null);
     }
 
     // ------------------------------------------------------------------ placement
@@ -128,8 +130,9 @@ public class OrderService {
         }
         BigDecimal min = settings.money("min_order_value", "50");
         if (itemsTotal.compareTo(min) < 0) throw ApiException.unprocessable("BELOW_MINIMUM_ORDER", "Minimum order is ₹" + min);
-        BigDecimal charge = itemsTotal.compareTo(settings.money("free_delivery_above", "200")) >= 0
-                ? BigDecimal.ZERO : settings.money("delivery_charge", "20");
+        BigDecimal charge = charges.now().forItems(itemsTotal);
+        if (req.expectedDeliveryCharge() != null && req.expectedDeliveryCharge().compareTo(charge) != 0)
+            throw ApiException.conflict("DELIVERY_CHARGE_CHANGED", "The delivery charge is now ₹" + charge.stripTrailingZeros().toPlainString() + ". Please check the new total.");
         BigDecimal grand = itemsTotal.add(charge);
 
         var candidates = assign.eligible(a.latitude().doubleValue(), a.longitude().doubleValue(), true);

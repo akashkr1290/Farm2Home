@@ -107,10 +107,15 @@ class Bill {
 
   double get itemsTotal => lines.fold(0.0, (s, l) => s + l.total);
   double get deliveryCharge {
-    // same rule as the backend: free when items total reaches the threshold
-    if (av.freeDeliveryAbove != null && itemsTotal >= av.freeDeliveryAbove!) return 0;
+    // same rule as the backend: free when items total reaches the threshold; 0 means never free
+    final free = av.freeDeliveryAbove ?? 0;
+    if (free > 0 && itemsTotal >= free) return 0;
     return av.deliveryCharge ?? 0;
   }
+
+  /// How much more to buy for free delivery; 0 when that is not offered or already reached.
+  double get shortOfFree =>
+      deliveryCharge == 0 || (av.freeDeliveryAbove ?? 0) <= itemsTotal ? 0 : av.freeDeliveryAbove! - itemsTotal;
 
   double get grandTotal => itemsTotal + deliveryCharge;
   double get shortOfMinimum => (av.minOrderValue ?? 0) - itemsTotal;
