@@ -7,6 +7,7 @@ import com.edids.inventory.InventoryService.Allocation;
 import com.edids.inventory.InventoryService.Ref;
 import com.edids.notification.NotificationService;
 import com.edids.payment.PaymentService;
+import com.edids.photo.PhotoService;
 import com.edids.security.AuthUser;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,8 @@ import static com.edids.order.OrderStatus.*;
 /** Order placement with atomic stock reservation, lifecycle, cancellation and reassignment (SRS 3.6, 4.4, 4.6). */
 @Service
 public class OrderService {
+    static final String WRONG_OTP = "DELIVERY_CODE_INVALID";
+    private static final int MAX_OTP_FAILURES = 5;
     private final JdbcClient db;
     private final InventoryService inv;
     private final AssignmentService assign;
@@ -34,12 +37,13 @@ public class OrderService {
     private final NotificationService notify;
     private final SettingsService settings;
     private final ObjectMapper json;
+    private final PhotoService photos;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(JdbcClient db, InventoryService inv, AssignmentService assign, PaymentService payments,
-                        NotificationService notify, SettingsService settings, ObjectMapper json) {
+                        NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos) {
         this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
-        this.notify = notify; this.settings = settings; this.json = json;
+        this.notify = notify; this.settings = settings; this.json = json; this.photos = photos;
     }
 
     record Addr(long id, long userId, String addressLine1, String addressLine2, String landmark, String locality, String city,
@@ -198,7 +202,7 @@ public class OrderService {
         requireTransition(o.status(), ACCEPTED);
         setStatus(orderId, o.status(), ACCEPTED, u.id(), "RETAILER", null);
         notify.toUser(o.customerId(), "ORDER_ACCEPTED", "Order accepted", "The shop has accepted order " + o.orderNo(), "ORDER", orderId);
-        return get(orderId);
+        return getForRetailer(orderId, rid);
     }
 
     @Transactional
@@ -214,21 +218,22 @@ public class OrderService {
                 setStatus(orderId, o.status(), to, u.id(), "RETAILER", r.remarks());
                 int attempt = FAILED.equals(o.status()) ? nextAttempt(orderId) : currentAttempt(orderId);
                 if (FAILED.equals(o.status())) {
+                    photos.remove(orderId, PhotoService.Kind.DELIVERY); // the next visit needs its own photo
                     db.sql("INSERT INTO deliveries (order_id, retailer_id, attempt_no) VALUES (?,?,?)").params(orderId, rid, attempt).update();
                 }
                 db.sql("UPDATE deliveries SET out_for_delivery_at = NOW(3), delivered_by_user_id = ? WHERE order_id = ? AND attempt_no = ?")
                         .params(u.id(), orderId, attempt).update();
                 notify.toUser(o.customerId(), "OUT_FOR_DELIVERY", "Eggs on the way",
-                        "Order " + o.orderNo() + " is out for delivery. Share code " + o.deliveryCode() + " with the shop on delivery.", "ORDER", orderId);
+                        "Order " + o.orderNo() + " is out for delivery. Check the eggs, then give the OTP " + o.deliveryCode() + " to the shop.", "ORDER", orderId);
             }
             case DELIVERED -> {
-                if (r.deliveryCode() != null && !r.deliveryCode().equals(o.deliveryCode()))
-                    throw ApiException.unprocessable("DELIVERY_CODE_INVALID", "Delivery code does not match");
-                inv.sell(allocations(orderId), Ref.of("ORDER", orderId), u.id());
-                setStatus(orderId, o.status(), to, u.id(), "RETAILER", r.remarks());
-                db.sql("UPDATE deliveries SET delivered_at = NOW(3), remarks = ? WHERE order_id = ? AND attempt_no = ?")
-                        .params(r.remarks(), orderId, currentAttempt(orderId)).update();
-                notify.toUser(o.customerId(), "DELIVERED", "Delivered", "Order " + o.orderNo() + " delivered. Thank you!", "ORDER", orderId);
+                if (photos.find(orderId, PhotoService.Kind.DELIVERY).isEmpty())
+                    throw ApiException.unprocessable("DELIVERY_PHOTO_REQUIRED", "Take a photo of the delivery first. If you cannot, please update the app.");
+                if (o.otpFailures() >= MAX_OTP_FAILURES)
+                    throw ApiException.unprocessable("DELIVERY_CODE_LOCKED", "Wrong OTP too many times. Ask the owner to close this order.");
+                if (r.deliveryCode() == null) throw ApiException.unprocessable("DELIVERY_CODE_REQUIRED", "Enter the OTP from the customer");
+                if (!r.deliveryCode().equals(o.deliveryCode())) throw ApiException.unprocessable(WRONG_OTP, "The OTP does not match");
+                delivered(o, u.id(), "RETAILER", r.remarks());
             }
             case FAILED -> {
                 if (r.failureReason() == null) throw ApiException.badRequest("failureReason is required");
@@ -246,6 +251,41 @@ public class OrderService {
             }
             default -> throw ApiException.badRequest("Unsupported status");
         }
+        return getForRetailer(orderId, rid);
+    }
+
+    private void delivered(O o, long userId, String role, String remarks) {
+        inv.sell(allocations(o.id()), Ref.of("ORDER", o.id()), userId);
+        setStatus(o.id(), o.status(), DELIVERED, userId, role, remarks);
+        db.sql("UPDATE deliveries SET delivered_at = NOW(3), remarks = ? WHERE order_id = ? AND attempt_no = ?")
+                .params(remarks, o.id(), currentAttempt(o.id())).update();
+        notify.toUser(o.customerId(), "DELIVERED", "Delivered", "Order " + o.orderNo() + " delivered. Thank you!", "ORDER", o.id());
+    }
+
+    /** Runs after the refused delivery was rolled back, so the count stays. */
+    @Transactional
+    public void countWrongOtp(long orderId) {
+        db.sql("UPDATE orders SET otp_failures = otp_failures + 1 WHERE id = ? AND otp_failures < 200").param(orderId).update();
+    }
+
+    /** The shop's photo of the eggs at the customer's door. */
+    @Transactional
+    public OrderDtos.Order deliveryPhoto(long orderId, byte[] photo, AuthUser u) {
+        long rid = u.requireRetailer();
+        O o = lock(orderId);
+        if (o.retailerId() != rid) throw ApiException.notFound("Order");
+        if (!OUT.equals(o.status())) throw ApiException.conflict("INVALID_STATUS_TRANSITION", "The photo is taken at delivery");
+        photos.save(orderId, PhotoService.Kind.DELIVERY, photo, u.id());
+        return getForRetailer(orderId, rid);
+    }
+
+    /** The owner closes a delivered order when the customer cannot give the OTP, for example with a dead phone. */
+    @Transactional
+    public OrderDtos.Order ownerComplete(long orderId, String reason, long userId) {
+        O o = lock(orderId);
+        if (!OUT.equals(o.status())) throw ApiException.conflict("INVALID_STATUS_TRANSITION", "Only an order that is out for delivery can be closed");
+        delivered(o, userId, "OWNER", "Without OTP: " + reason);
+        notify.toRetailer(o.retailerId(), "ORDER_CLOSED_BY_OWNER", "Order closed by the owner", o.orderNo() + " is marked as delivered.", "ORDER", orderId);
         return get(orderId);
     }
 
@@ -378,9 +418,9 @@ public class OrderService {
     }
 
     // ------------------------------------------------------------------ queries
-    record O(long id, String orderNo, long customerId, long retailerId, String status, String deliveryCode, BigDecimal grandTotal, String snapshot) {}
+    record O(long id, String orderNo, long customerId, long retailerId, String status, String deliveryCode, int otpFailures, BigDecimal grandTotal, String snapshot) {}
 
-    static final String O_SQL = "SELECT o.id, o.order_no, o.customer_id, o.retailer_id, o.status, o.delivery_code, o.grand_total, o.delivery_address_snapshot AS snapshot FROM orders o";
+    static final String O_SQL = "SELECT o.id, o.order_no, o.customer_id, o.retailer_id, o.status, o.delivery_code, o.otp_failures, o.grand_total, o.delivery_address_snapshot AS snapshot FROM orders o";
 
     private O lock(long id) {
         return db.sql(O_SQL + " WHERE o.id = ? FOR UPDATE").param(id).query(O.class).optional().orElseThrow(() -> ApiException.notFound("Order"));
@@ -390,12 +430,13 @@ public class OrderService {
         record H(long id, String orderNo, long customerId, String customerName, String customerMobile, String snapshot, long retailerId,
                  String shopName, String shopMobile, String status, String paymentMethod, String paymentStatus, BigDecimal itemsTotal,
                  BigDecimal deliveryCharge, BigDecimal grandTotal, String deliveryCode, String cancelReason,
-                 java.time.LocalDateTime confirmedAt, java.time.LocalDateTime deliveredAt) {}
+                 java.time.LocalDateTime confirmedAt, java.time.LocalDateTime deliveredAt, Long deliveryPhotoId) {}
         H h = db.sql("""
                 SELECT o.id, o.order_no, o.customer_id, u.full_name AS customer_name, u.mobile AS customer_mobile,
                        o.delivery_address_snapshot AS snapshot, o.retailer_id, r.shop_name, r.contact_mobile AS shop_mobile, o.status,
                        o.payment_method, o.payment_status, o.items_total, o.delivery_charge, o.grand_total, o.delivery_code, o.cancel_reason,
-                       o.confirmed_at, o.delivered_at
+                       o.confirmed_at, o.delivered_at,
+                       (SELECT p.id FROM photos p WHERE p.order_id = o.id AND p.kind = 'DELIVERY') AS delivery_photo_id
                 FROM orders o JOIN users u ON u.id = o.customer_id JOIN retailers r ON r.id = o.retailer_id WHERE o.id = ?""")
                 .param(id).query(H.class).optional().orElseThrow(() -> ApiException.notFound("Order"));
         List<OrderDtos.Line> lines = db.sql("""
@@ -406,7 +447,7 @@ public class OrderService {
                 .param(id).query(OrderDtos.Event.class).list();
         return new OrderDtos.Order(h.id(), h.orderNo(), h.customerId(), h.customerName(), h.customerMobile(), formatAddress(h.snapshot()),
                 h.retailerId(), h.shopName(), h.shopMobile(), h.status(), h.paymentMethod(), h.paymentStatus(), h.itemsTotal(),
-                h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(), h.deliveredAt(), lines, tl);
+                h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(), h.deliveredAt(), h.deliveryPhotoId(), lines, tl);
     }
 
     public OrderDtos.Order getForCustomer(long id, long customerId) {
@@ -421,16 +462,7 @@ public class OrderService {
         if (o.retailerId() != retailerId) throw ApiException.notFound("Order");
         boolean recent = OPEN.contains(o.status()) || db.sql("SELECT updated_at > NOW(3) - INTERVAL 7 DAY FROM orders WHERE id = ?")
                 .param(id).query(Boolean.class).single();
-        if (recent) return withoutCode(o);
-        return new OrderDtos.Order(o.id(), o.orderNo(), o.customerId(), o.customerName(), mask(o.customerMobile()), "(hidden)",
-                o.retailerId(), o.shopName(), o.shopMobile(), o.status(), o.paymentMethod(), o.paymentStatus(), o.itemsTotal(),
-                o.deliveryCharge(), o.grandTotal(), null, o.cancelReason(), o.confirmedAt(), o.deliveredAt(), o.items(), o.timeline());
-    }
-
-    private static OrderDtos.Order withoutCode(OrderDtos.Order o) {
-        return new OrderDtos.Order(o.id(), o.orderNo(), o.customerId(), o.customerName(), o.customerMobile(), o.deliveryAddress(),
-                o.retailerId(), o.shopName(), o.shopMobile(), o.status(), o.paymentMethod(), o.paymentStatus(), o.itemsTotal(),
-                o.deliveryCharge(), o.grandTotal(), null, o.cancelReason(), o.confirmedAt(), o.deliveredAt(), o.items(), o.timeline());
+        return recent ? o.forShop(o.customerMobile(), o.deliveryAddress()) : o.forShop(mask(o.customerMobile()), "(hidden)");
     }
 
     public List<Map<String, Object>> search(Long customerId, Long retailerId, String status, LocalDate from, LocalDate to,

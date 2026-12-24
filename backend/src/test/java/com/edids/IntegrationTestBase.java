@@ -52,6 +52,7 @@ public abstract class IntegrationTestBase {
         r.add("edids.razorpay.base-url", () -> "http://127.0.0.1:9/none");
         r.add("spring.task.scheduling.pool.size", () -> "1");
         r.add("edids.jobs.expiry-cron", () -> "-");
+        r.add("edids.photos.dir", () -> "target/photos");
     }
 
     @Autowired protected MockMvc mvc;
@@ -138,6 +139,28 @@ public abstract class IntegrationTestBase {
         return mvc.perform(post("/api/v1/customer/orders").header("Authorization", "Bearer " + c.token())
                 .header("Idempotency-Key", UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andReturn();
+    }
+
+    protected static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3, 4};
+
+    protected int upload(String url, String token, byte[] photo) throws Exception {
+        return mvc.perform(post(url).header("Authorization", "Bearer " + token).contentType(MediaType.IMAGE_JPEG).content(photo))
+                .andReturn().getResponse().getStatus();
+    }
+
+    protected JsonNode shopStatus(String shopToken, long orderId, String status, String code, int expect) throws Exception {
+        String extra = code == null ? "" : ",\"deliveryCode\":\"" + code + "\"";
+        return json(post("/api/v1/retailer/orders/" + orderId + "/status"), shopToken, "{\"status\":\"" + status + "\"" + extra + "}", expect);
+    }
+
+    /** Takes a new order all the way to the customer's door, and with a code to "delivered". */
+    protected void deliver(String shopToken, long orderId, String code) throws Exception {
+        json(post("/api/v1/retailer/orders/" + orderId + "/accept"), shopToken, null, 200);
+        shopStatus(shopToken, orderId, "PREPARING", null, 200);
+        shopStatus(shopToken, orderId, "OUT_FOR_DELIVERY", null, 200);
+        if (code == null) return;
+        upload("/api/v1/retailer/orders/" + orderId + "/delivery-photo", shopToken, JPEG);
+        shopStatus(shopToken, orderId, "DELIVERED", code, 200);
     }
 
     protected int available(long retailerId, long productId) {

@@ -85,6 +85,7 @@ class Order {
     this.cancelReason,
     this.confirmedAt,
     this.deliveredAt,
+    this.deliveryPhotoId,
     this.items = const [],
     this.timeline = const [],
   });
@@ -111,6 +112,9 @@ class Order {
   final String? cancelReason;
   final DateTime? confirmedAt;
   final DateTime? deliveredAt;
+
+  /// The shop's photo at the customer's door; gone after a month.
+  final int? deliveryPhotoId;
   final List<OrderLine> items;
   final List<OrderEvent> timeline;
 
@@ -166,6 +170,7 @@ class Order {
     cancelReason: asStr(j['cancelReason']),
     confirmedAt: asUtcTime(j['confirmedAt']),
     deliveredAt: asUtcTime(j['deliveredAt']),
+    deliveryPhotoId: asIntOrNull(j['deliveryPhotoId']),
     items: asList(j['items'], OrderLine.fromJson),
     timeline: asList(j['timeline'], OrderEvent.fromJson),
   );

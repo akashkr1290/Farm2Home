@@ -16,6 +16,10 @@ COPY --from=build /extract/dependencies/ ./
 COPY --from=build /extract/spring-boot-loader/ ./
 COPY --from=build /extract/snapshot-dependencies/ ./
 COPY --from=build /extract/application/ ./
+# photos are kept in a volume; it takes over the owner of this folder
+RUN mkdir -p /data/photos && chown app:app /data/photos
+ENV PHOTO_DIR=/data/photos
+VOLUME /data/photos
 USER app
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=70 -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom"

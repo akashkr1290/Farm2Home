@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:edids_core/edids_core.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/business_notifications.dart';
 import '../common/order_widgets.dart';
+import 'finish_delivery_screen.dart';
 
 /// Orders assigned to this shop (FR-036..FR-040).
 class RetailerOrdersScreen extends StatefulWidget {
@@ -125,17 +125,16 @@ class _RetailerOrderDetailState extends State<RetailerOrderDetail> {
     if (ok) _view.currentState?.reload();
   }
 
-  Future<void> _status(String status, {String? failureReason, String? remarks, String? code}) => _run(
+  Future<void> _status(String status, {String? failureReason, String? remarks}) => _run(
     () => context.api.post(
       '$_base/status',
-      body: {'status': status, 'failureReason': ?failureReason, 'remarks': ?remarks, 'deliveryCode': ?code},
+      body: {'status': status, 'failureReason': ?failureReason, 'remarks': ?remarks},
     ),
   );
 
   Future<void> _deliver(Order o) async {
-    final code = await showDialog<String>(context: context, builder: (_) => const _CodeDialog());
-    if (code == null || !mounted) return;
-    await _status(OrderStatus.delivered, code: code.isEmpty ? null : code);
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => FinishDeliveryScreen(o)));
+    _view.currentState?.reload();
   }
 
   Future<void> _failed() async {
@@ -193,7 +192,7 @@ class _RetailerOrderDetailState extends State<RetailerOrderDetail> {
         OrderStatus.confirmed => big('rt.accept', Icons.check, () => _run(() => context.api.post('$_base/accept'))),
         OrderStatus.accepted => big('rt.prepare', Icons.inventory, () => _status(OrderStatus.preparing)),
         OrderStatus.preparing => big('rt.out', Icons.delivery_dining, () => _status(OrderStatus.out)),
-        OrderStatus.out => big('rt.delivered', Icons.done_all, () => _deliver(o)),
+        OrderStatus.out => big('fin.title', Icons.done_all, () => _deliver(o)),
         OrderStatus.failed => big('rt.retry', Icons.replay, () => _status(OrderStatus.out)),
         _ => const SizedBox.shrink(),
       },
@@ -239,47 +238,6 @@ class _RetailerOrderDetailState extends State<RetailerOrderDetail> {
         ],
       ),
     ),
-  );
-}
-
-/// Asks the 4-digit code the customer sees in their app. Empty means "no code".
-class _CodeDialog extends StatefulWidget {
-  const _CodeDialog();
-
-  @override
-  State<_CodeDialog> createState() => _CodeDialogState();
-}
-
-class _CodeDialogState extends State<_CodeDialog> {
-  final _code = TextEditingController();
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(context.tr('rt.delivered')),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(context.tr('rt.codeAsk')),
-        TextField(
-          controller: _code,
-          autofocus: true,
-          maxLength: 4,
-          keyboardType: TextInputType.number,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          style: const TextStyle(fontSize: 28, letterSpacing: 10),
-          textAlign: TextAlign.center,
-          onChanged: (_) => setState(() {}),
-        ),
-      ],
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('cancel'))),
-      TextButton(onPressed: () => Navigator.pop(context, ''), child: Text(context.tr('rt.noCode'))),
-      FilledButton(
-        onPressed: _code.text.length == 4 ? () => Navigator.pop(context, _code.text) : null,
-        child: Text(context.tr('ok')),
-      ),
-    ],
   );
 }
 

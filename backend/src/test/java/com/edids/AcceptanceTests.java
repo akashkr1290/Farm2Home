@@ -272,6 +272,7 @@ class AcceptanceTests extends IntegrationTestBase {
         json(post("/api/v1/retailer/orders/" + orderId + "/accept"), rt, null, 200);
         json(post("/api/v1/retailer/orders/" + orderId + "/status"), rt, "{\"status\":\"PREPARING\"}", 200);
         json(post("/api/v1/retailer/orders/" + orderId + "/status"), rt, "{\"status\":\"OUT_FOR_DELIVERY\"}", 200);
+        upload("/api/v1/retailer/orders/" + orderId + "/delivery-photo", rt, JPEG);
         json(post("/api/v1/retailer/orders/" + orderId + "/status"), rt, "{\"status\":\"DELIVERED\",\"deliveryCode\":\"%s\"}".formatted(code), 200);
         json(post("/api/v1/retailer/orders/" + orderId + "/cod-collection"), rt, "{\"amount\":1.00}", 422);
         JsonNode o = json(post("/api/v1/retailer/orders/" + orderId + "/cod-collection"), rt, "{\"amount\":80.00}", 200);

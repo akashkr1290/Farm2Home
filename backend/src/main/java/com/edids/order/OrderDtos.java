@@ -22,7 +22,7 @@ public final class OrderDtos {
                             @Size(max = 300) String remarks,
                             @Pattern(regexp = "^[0-9]{4}$") String deliveryCode) {}
 
-    public record ReasonReq(@NotBlank @Size(max = 200) String reason) {}
+    public record ReasonReq(@NotBlank @Size(max = 180) String reason) {}
 
     /** A note is needed only for {@link ShopCancelReason#OTHER}. */
     public record ShopCancelReq(@NotNull ShopCancelReason reason, @Size(max = 160) String note) {}
@@ -50,7 +50,15 @@ public final class OrderDtos {
                         String deliveryAddress, long retailerId, String shopName, String shopMobile,
                         String status, String paymentMethod, String paymentStatus, BigDecimal itemsTotal,
                         BigDecimal deliveryCharge, BigDecimal grandTotal, String deliveryCode, String cancelReason,
-                        LocalDateTime confirmedAt, LocalDateTime deliveredAt, List<Line> items, List<Event> timeline) {}
+                        LocalDateTime confirmedAt, LocalDateTime deliveredAt, Long deliveryPhotoId,
+                        List<Line> items, List<Event> timeline) {
+        /** For the shop: never the OTP, and the contact details only while the order is recent. */
+        Order forShop(String mobile, String address) {
+            return new Order(id, orderNo, customerId, customerName, mobile, address, retailerId, shopName, shopMobile, status,
+                    paymentMethod, paymentStatus, itemsTotal, deliveryCharge, grandTotal, null, cancelReason, confirmedAt, deliveredAt,
+                    deliveryPhotoId, items, timeline);
+        }
+    }
 
     public record ProductAvailability(long productId, String name, String nameHi, String saleUnit, int unitSize, BigDecimal price,
                                       String imageUrl, int availableUnits, LocalDate collectionDate, LocalDate bestBeforeDate) {}

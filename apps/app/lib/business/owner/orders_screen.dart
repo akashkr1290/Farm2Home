@@ -172,6 +172,14 @@ class _OwnerOrderDetailState extends State<OwnerOrderDetail> {
     if (ok != null) _view.currentState?.reload();
   }
 
+  /// Closes a delivered order when the customer cannot give the OTP.
+  Future<void> _complete(Order o) async {
+    final reason = await askText(context, context.tr('ord.completeWhy'), maxLength: 180);
+    if (reason == null || !mounted) return;
+    final ok = await guard(context, () => context.api.post('/admin/orders/${o.id}/complete', body: {'reason': reason}));
+    if (ok != null) _view.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final owner = context.sessions.current!.isOwner;
@@ -197,6 +205,12 @@ class _OwnerOrderDetailState extends State<OwnerOrderDetail> {
                         icon: const Icon(Icons.swap_horiz),
                         label: Text(context.tr('ord.reassign')),
                         onPressed: () => _reassign(o),
+                      ),
+                    if (o.status == OrderStatus.out)
+                      OutlinedButton.icon(
+                        icon: const Icon(Icons.done_all),
+                        label: Text(context.tr('ord.complete')),
+                        onPressed: () => _complete(o),
                       ),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.close),

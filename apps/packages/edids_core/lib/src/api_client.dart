@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -53,6 +54,13 @@ class ApiClient {
   Future<dynamic> post(String path, {Object? body, Map<String, Object?>? query, Map<String, String>? headers}) =>
       _send('POST', path, body: body, query: query, headers: headers);
 
+  /// Sends a photo as it is. Slow networks get more time than for a normal call.
+  Future<dynamic> upload(String path, Uint8List photo) =>
+      _send('POST', path, body: photo, timeout: const Duration(seconds: 60));
+
+  /// Loads a photo.
+  Future<Uint8List> getBytes(String path) async => await _send('GET', path, binary: true) as Uint8List;
+
   Future<dynamic> put(String path, {Object? body}) => _send('PUT', path, body: body);
 
   Future<dynamic> delete(String path) => _send('DELETE', path);
@@ -77,24 +85,29 @@ class ApiClient {
     Object? body,
     Map<String, Object?>? query,
     Map<String, String>? headers,
+    Duration timeout = AppConfig.timeout,
+    bool binary = false,
     bool retried = false,
   }) async {
     final s = sessions.current;
     if (s != null && s.expiringSoon && !path.startsWith('/auth/')) await _refresh();
 
     final req = http.Request(method, _uri(path, query))
-      ..headers['Accept'] = 'application/json'
+      ..headers['Accept'] = binary ? '*/*' : 'application/json'
       ..headers.addAll(headers ?? const {});
     final token = sessions.current?.accessToken;
     if (token != null && !path.startsWith('/auth/')) req.headers['Authorization'] = 'Bearer $token';
-    if (body != null) {
+    if (body is Uint8List) {
+      req.headers['Content-Type'] = 'image/jpeg';
+      req.bodyBytes = body;
+    } else if (body != null) {
       req.headers['Content-Type'] = 'application/json';
       req.body = jsonEncode(body);
     }
 
     http.Response res;
     try {
-      res = await http.Response.fromStream(await _http.send(req).timeout(AppConfig.timeout));
+      res = await http.Response.fromStream(await _http.send(req).timeout(timeout));
     } on TimeoutException {
       throw ApiException.network();
     } on http.ClientException {
@@ -107,10 +120,20 @@ class ApiClient {
     if (res.statusCode == 401 && !retried && sessions.current != null && !path.startsWith('/auth/')) {
       await _refresh();
       if (sessions.current != null) {
-        return _send(method, path, body: body, query: query, headers: headers, retried: true);
+        return _send(
+          method,
+          path,
+          body: body,
+          query: query,
+          headers: headers,
+          timeout: timeout,
+          binary: binary,
+          retried: true,
+        );
       }
     }
 
+    if (binary && res.statusCode == 200) return res.bodyBytes;
     final text = utf8.decode(res.bodyBytes);
     final json = text.isEmpty ? null : _tryJson(text);
     if (res.statusCode >= 200 && res.statusCode < 300) return json;

@@ -2,6 +2,8 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../photo.dart';
+
 /// Order row for owner and retailer lists.
 class OrderRow extends StatelessWidget {
   const OrderRow(this.o, {super.key, this.onTap, this.showShop = false});
@@ -113,6 +115,13 @@ class OrderInfo extends StatelessWidget {
           ),
         ),
       ),
+      if (o.deliveryPhotoId != null)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: ServerPhoto(o.deliveryPhotoId!, label: context.tr('photo.delivery')),
+          ),
+        ),
       Card(
         child: ExpansionTile(
           title: Text(context.tr('ord.history')),

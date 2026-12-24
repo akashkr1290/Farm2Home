@@ -92,7 +92,17 @@ public class OrderControllers {
 
         @PostMapping("/{id}/status")
         public OrderDtos.Order status(@PathVariable long id, @Valid @RequestBody OrderDtos.StatusReq r) {
-            return orders.retailerStatus(id, r, AuthUser.current());
+            try {
+                return orders.retailerStatus(id, r, AuthUser.current());
+            } catch (ApiException e) {
+                if (OrderService.WRONG_OTP.equals(e.code())) orders.countWrongOtp(id);
+                throw e;
+            }
+        }
+
+        @PostMapping(value = "/{id}/delivery-photo", consumes = "image/*")
+        public OrderDtos.Order photo(@PathVariable long id, @RequestBody byte[] photo) {
+            return orders.deliveryPhoto(id, photo, AuthUser.current());
         }
 
         @PostMapping("/{id}/cannot-fulfil")
@@ -141,6 +151,12 @@ public class OrderControllers {
         @PreAuthorize("hasRole('OWNER')")
         public OrderDtos.Order reassign(@PathVariable long id, @Valid @RequestBody OrderDtos.ReassignReq r) {
             return orders.reassign(id, r.retailerId(), r.reason(), AuthUser.current().id());
+        }
+
+        @PostMapping("/{id}/complete")
+        @PreAuthorize("hasRole('OWNER')")
+        public OrderDtos.Order complete(@PathVariable long id, @Valid @RequestBody OrderDtos.ReasonReq r) {
+            return orders.ownerComplete(id, r.reason(), AuthUser.current().id());
         }
 
         @PostMapping("/{id}/cancel")

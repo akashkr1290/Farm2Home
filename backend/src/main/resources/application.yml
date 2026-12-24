@@ -95,6 +95,9 @@ edids:
     web-key: ${GOOGLE_MAPS_WEB_KEY:}
     places-url: https://places.googleapis.com
     geocode-url: https://maps.googleapis.com
+  photos:
+    dir: ${PHOTO_DIR:./data/photos}
+    keep-days: 30
   fcm:
     project-id: ${FCM_PROJECT_ID:}
     credentials-file: ${FCM_CREDENTIALS_FILE:}

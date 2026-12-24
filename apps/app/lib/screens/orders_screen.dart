@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../payment.dart';
+import '../photo.dart';
 
 /// My orders, newest first (FR-033).
 class OrdersScreen extends StatefulWidget {
@@ -126,6 +127,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ),
           _Bill(o),
+          if (o.deliveryPhotoId != null)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ServerPhoto(o.deliveryPhotoId!, label: context.tr('photo.delivery')),
+              ),
+            ),
           _Timeline(o),
         ],
       ),

@@ -84,6 +84,8 @@ const Map<String, String> en = {
   'unit.PACK_12': 'Pack of 12',
   'unit.TRAY_30': 'Tray of 30',
   'goBack': 'Go back',
+  'photo.gone': 'Photo not available',
+  'photo.delivery': 'Photo at delivery',
 };
 
 const Map<String, String> hi = {
@@ -167,4 +169,6 @@ const Map<String, String> hi = {
   'unit.PACK_12': '12 का पैक',
   'unit.TRAY_30': '30 की ट्रे',
   'goBack': 'वापस जाएँ',
+  'photo.gone': 'फ़ोटो उपलब्ध नहीं है',
+  'photo.delivery': 'डिलीवरी के समय की फ़ोटो',
 };
