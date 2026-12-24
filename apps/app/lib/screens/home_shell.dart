@@ -16,6 +16,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  final _shop = GlobalKey<ShopScreenState>();
   final _orders = GlobalKey<OrdersScreenState>();
   @override
   void initState() {
@@ -25,7 +26,7 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final pages = [const ShopScreen(), OrdersScreen(key: _orders), const AccountScreen()];
+    final pages = [ShopScreen(key: _shop), OrdersScreen(key: _orders), const AccountScreen()];
     return Scaffold(
       body: SafeArea(
         child: IndexedStack(index: _tab, children: pages),
@@ -33,6 +34,7 @@ class _HomeShellState extends State<HomeShell> {
       bottomNavigationBar: SoftNavBar(
         index: _tab,
         onTap: (i) {
+          if (i == 0) _shop.currentState?.reload();
           if (i == 1) _orders.currentState?.reload();
           setState(() => _tab = i);
         },

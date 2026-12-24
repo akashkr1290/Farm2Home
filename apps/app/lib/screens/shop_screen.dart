@@ -12,12 +12,17 @@ class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key});
 
   @override
-  State<ShopScreen> createState() => _ShopScreenState();
+  State<ShopScreen> createState() => ShopScreenState();
 }
 
-class _ShopScreenState extends State<ShopScreen> {
+class ShopScreenState extends State<ShopScreen> {
   final _view = GlobalKey<AsyncViewState<Availability>>();
   int? _loadedFor;
+
+  /// Latest stock.
+  void reload() {
+    _view.currentState?.reload();
+  }
 
   @override
   void didChangeDependencies() {
@@ -68,9 +73,7 @@ class _ShopScreenState extends State<ShopScreen> {
                 ],
               ),
             ),
-      bottomNavigationBar: a == null || !a.serviceable || st.cartUnits == 0
-          ? null
-          : _CartBar(onOrdered: () => _view.currentState?.reload()),
+      floatingActionButton: a == null || !a.serviceable ? null : _CartButton(onOrdered: reload),
     );
   }
 }
@@ -317,26 +320,34 @@ class QtyStepper extends StatelessWidget {
   }
 }
 
-class _CartBar extends StatelessWidget {
-  const _CartBar({required this.onOrdered});
+/// Round cart button with the number of trays, packs or eggs in the cart.
+class _CartButton extends StatelessWidget {
+  const _CartButton({required this.onOrdered});
   final VoidCallback onOrdered;
+
+  Future<void> _open(BuildContext context) async {
+    final placed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()));
+    if (placed == true) onOrdered();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final st = CustomerScope.of(context);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FilledButton(
-          onPressed: () async {
-            final placed = await Navigator.push<bool>(
-              context,
-              MaterialPageRoute(builder: (_) => const CheckoutScreen()),
-            );
-            if (placed == true) onOrdered();
-          },
-          child: Text(context.tr('cart.view', {'n': st.cartUnits})),
-        ),
+    final n = CustomerScope.of(context).cartUnits;
+    return Badge(
+      isLabelVisible: n > 0,
+      label: Text('$n'),
+      largeSize: 24,
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      backgroundColor: const Color(0xFFC62828),
+      textColor: Colors.white,
+      child: FloatingActionButton(
+        tooltip: context.tr('cart.view', {'n': n}),
+        backgroundColor: SoftColors.goldFill,
+        foregroundColor: Colors.white,
+        shape: const CircleBorder(),
+        onPressed: () => n == 0 ? showSnack(context, context.tr('cart.empty')) : _open(context),
+        child: const Icon(Icons.shopping_cart_outlined, size: 28),
       ),
     );
   }
