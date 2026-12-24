@@ -42,7 +42,6 @@ const Map<String, String> customerEn = {
   'shop.charge': 'delivery {amt}',
   'shop.chargeFree': 'delivery {amt}, free above {free}',
   'shop.freeDelivery': 'free delivery',
-  'shop.collected': 'Collected on {date}',
   'shop.inStock': 'In stock',
   'shop.outOfStock': 'Out of stock',
   'loc.zoomIn': 'Zoom in',
@@ -161,6 +160,14 @@ const Map<String, String> customerEn = {
   'shop.swipe': 'Swipe',
   'cart.more': 'Add one more',
   'cart.less': 'Remove one',
+  'shop.collectedOn': 'Collected on',
+  'shop.useBefore': 'Use before',
+  'shop.daysLeft': 'Days left',
+  'shop.day': '{n} day',
+  'shop.days': '{n} days',
+  'shop.ago': '{days} ago',
+  'shop.today': 'today',
+  'shop.lastDay': 'Last day today',
 };
 
 const Map<String, String> customerHi = {
@@ -206,7 +213,6 @@ const Map<String, String> customerHi = {
   'shop.charge': 'डिलीवरी {amt}',
   'shop.chargeFree': 'डिलीवरी {amt}, {free} से ऊपर मुफ़्त',
   'shop.freeDelivery': 'मुफ़्त डिलीवरी',
-  'shop.collected': '{date} को इकट्ठा किए',
   'shop.inStock': 'स्टॉक में है',
   'shop.outOfStock': 'स्टॉक खत्म',
   'loc.zoomIn': 'पास से देखें',
@@ -324,4 +330,12 @@ const Map<String, String> customerHi = {
   'shop.swipe': 'आगे देखें',
   'cart.more': 'एक और जोड़ें',
   'cart.less': 'एक कम करें',
+  'shop.collectedOn': 'कब निकाले गए',
+  'shop.useBefore': 'कब तक इस्तेमाल करें',
+  'shop.daysLeft': 'कितने दिन बाकी',
+  'shop.day': '{n} दिन',
+  'shop.days': '{n} दिन',
+  'shop.ago': '{days} पहले',
+  'shop.today': 'आज',
+  'shop.lastDay': 'आज आखिरी दिन',
 };

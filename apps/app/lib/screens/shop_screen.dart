@@ -244,12 +244,27 @@ class _Products extends StatelessWidget {
                   : context.tr('shop.inStock'),
               style: TextStyle(color: p.availableEggs < s.unitSize ? SoftColors.bad : SoftColors.good),
             ),
-            if (p.collectionDate != null) Text(context.tr('shop.collected', {'date': dateText(p.collectionDate)})),
+            if (p.collectionDate != null && p.bestBeforeDate != null) ...[
+              const Divider(height: 24),
+              ..._freshness(context, p.collectionDate!, p.bestBeforeDate!),
+            ],
           ],
         ),
       ),
     ),
   );
+}
+
+/// When the eggs were collected, until when to use them and how many days are left.
+List<Widget> _freshness(BuildContext context, DateTime collected, DateTime bestBefore) {
+  final age = -daysLeft(collected), left = daysLeft(bestBefore);
+  String days(int n) => context.tr(n == 1 ? 'shop.day' : 'shop.days', {'n': n});
+  final ago = age <= 0 ? context.tr('shop.today') : context.tr('shop.ago', {'days': days(age)});
+  return [
+    InfoRow(context.tr('shop.collectedOn'), '${dateText(collected)} ($ago)'),
+    InfoRow(context.tr('shop.useBefore'), dateText(bestBefore), bold: true),
+    InfoRow(context.tr('shop.daysLeft'), left <= 0 ? context.tr('shop.lastDay') : days(left), bold: true),
+  ];
 }
 
 /// "08:00 PM – 10:00 PM" for a charge that applies only now.
