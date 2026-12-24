@@ -270,6 +270,25 @@ public class OrderService {
         return get(orderId);
     }
 
+    /** The shop cancels an order it has not sent out yet. */
+    @Transactional
+    public OrderDtos.Order retailerCancel(long orderId, OrderDtos.ShopCancelReq r, AuthUser u) {
+        long rid = u.requireRetailer();
+        O o = lock(orderId);
+        if (o.retailerId() != rid) throw ApiException.notFound("Order");
+        if (!REASSIGNABLE.contains(o.status())) throw ApiException.conflict("INVALID_STATUS_TRANSITION", "This order can no longer be cancelled");
+        String note = r.note() == null ? "" : r.note().trim();
+        if (r.reason() == OrderDtos.ShopCancelReason.OTHER && note.isEmpty()) throw ApiException.badRequest("Please write the reason");
+        String reason = note.isEmpty() ? r.reason().text : r.reason().text + ": " + note;
+        if (!r.reason().eggsSellable) inv.blockReserved(allocations(orderId), Ref.of("ORDER", orderId), reason, u.id());
+        else inv.release(allocations(orderId), Ref.of("ORDER", orderId), u.id());
+        close(o, reason, u.id(), "RETAILER");
+        String shop = db.sql("SELECT shop_name FROM retailers WHERE id = ?").param(rid).query(String.class).single();
+        notify.toOwners("SHOP_CANCELLED_ORDER", "Shop cancelled an order", shop + " cancelled " + o.orderNo() + ". " + reason
+                + (r.reason().eggsSellable ? "" : ". These eggs are blocked in the shop's stock."), "ORDER", orderId);
+        return getForRetailer(orderId, rid);
+    }
+
     @Transactional
     public OrderDtos.Order ownerCancel(long orderId, String reason, long userId) {
         O o = lock(orderId);
@@ -286,12 +305,18 @@ public class OrderService {
 
     private void cancel(O o, String reason, Long userId, String role) {
         inv.release(allocations(o.id()), Ref.of("ORDER", o.id()), userId);
+        close(o, reason, userId, role);
+    }
+
+    /** Everything a cancelled order needs apart from its stock. */
+    private void close(O o, String reason, Long userId, String role) {
         db.sql("UPDATE orders SET cancel_reason = ? WHERE id = ?").params(reason, o.id()).update();
         setStatus(o.id(), o.status(), CANCELLED, userId, role, reason);
         db.sql("UPDATE retailer_allocations SET status = 'RELEASED', released_at = NOW(3) WHERE order_id = ? AND status = 'ACTIVE'")
                 .param(o.id()).update();
         payments.onOrderCancelled(o.id());
-        notify.toUser(o.customerId(), "ORDER_CANCELLED", "Order cancelled", "Order " + o.orderNo() + " was cancelled.", "ORDER", o.id());
+        notify.toUser(o.customerId(), "ORDER_CANCELLED", "Order cancelled", "RETAILER".equals(role)
+                ? "The shop cancelled order " + o.orderNo() + ". " + reason : "Order " + o.orderNo() + " was cancelled.", "ORDER", o.id());
         if (!"RETAILER".equals(role)) {
             notify.toRetailer(o.retailerId(), "ORDER_CANCELLED", "Order cancelled", o.orderNo() + " was cancelled. Do not deliver.", "ORDER", o.id());
         }

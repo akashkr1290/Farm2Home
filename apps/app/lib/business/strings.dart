@@ -283,6 +283,14 @@ const Map<String, String> businessEn = {
   'act.RETAILER_CREATE': 'Shop added',
   'act.RETAILER_UPDATE': 'Shop changed',
   'act.RETAILER_USER_CREATE': 'Shop login added',
+  'rt.cancelWhy': 'Why are you cancelling?',
+  'rt.cancelInfo': 'The customer and the owner will be told. If the customer paid online, the money is returned.',
+  'rt.cancelBlocks': 'The eggs of this order will be taken off sale in your shop.',
+  'cancel.EGGS_FINISHED': 'Eggs are finished',
+  'cancel.EGGS_BROKEN': 'Eggs are broken',
+  'cancel.CUSTOMER_ASKED': 'Customer asked to cancel',
+  'cancel.SHOP_CLOSING': 'Shop is closing',
+  'cancel.OTHER': 'Other reason',
 };
 
 const Map<String, String> businessHi = {
@@ -569,4 +577,12 @@ const Map<String, String> businessHi = {
   'act.RETAILER_CREATE': 'दुकान जोड़ी',
   'act.RETAILER_UPDATE': 'दुकान बदली',
   'act.RETAILER_USER_CREATE': 'दुकान का लॉगिन जोड़ा',
+  'rt.cancelWhy': 'ऑर्डर क्यों रद्द कर रहे हैं?',
+  'rt.cancelInfo': 'ग्राहक और मालिक को बताया जाएगा। ग्राहक ने ऑनलाइन पैसे दिए हैं तो वापस होंगे।',
+  'rt.cancelBlocks': 'इस ऑर्डर के अंडे आपकी दुकान में बिक्री से हटा दिए जाएँगे।',
+  'cancel.EGGS_FINISHED': 'अंडे खत्म हो गए',
+  'cancel.EGGS_BROKEN': 'अंडे टूट गए',
+  'cancel.CUSTOMER_ASKED': 'ग्राहक ने रद्द करने को कहा',
+  'cancel.SHOP_CLOSING': 'दुकान बंद हो रही है',
+  'cancel.OTHER': 'दूसरा कारण',
 };

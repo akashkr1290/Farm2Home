@@ -24,6 +24,20 @@ public final class OrderDtos {
 
     public record ReasonReq(@NotBlank @Size(max = 200) String reason) {}
 
+    /** A note is needed only for {@link ShopCancelReason#OTHER}. */
+    public record ShopCancelReq(@NotNull ShopCancelReason reason, @Size(max = 160) String note) {}
+
+    /** Why a shop cancels an order. Eggs that are broken or missing must not be sold again. */
+    public enum ShopCancelReason {
+        EGGS_FINISHED("Eggs are finished", false), EGGS_BROKEN("Eggs are broken", false),
+        CUSTOMER_ASKED("Customer asked to cancel", true), SHOP_CLOSING("Shop is closing", true), OTHER("Other reason", true);
+
+        final String text;
+        final boolean eggsSellable;
+
+        ShopCancelReason(String text, boolean eggsSellable) { this.text = text; this.eggsSellable = eggsSellable; }
+    }
+
     public record ReassignReq(@NotNull Long retailerId, @NotBlank @Size(max = 200) String reason) {}
 
     public record CodReq(@NotNull @DecimalMin("0.01") BigDecimal amount, @Pattern(regexp = "CASH|UPI_SHOP") String mode) {}

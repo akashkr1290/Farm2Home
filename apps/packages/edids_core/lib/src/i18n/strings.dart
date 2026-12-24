@@ -83,6 +83,7 @@ const Map<String, String> en = {
   'unit.PACK_6': 'Pack of 6',
   'unit.PACK_12': 'Pack of 12',
   'unit.TRAY_30': 'Tray of 30',
+  'goBack': 'Go back',
 };
 
 const Map<String, String> hi = {
@@ -165,4 +166,5 @@ const Map<String, String> hi = {
   'unit.PACK_6': '6 का पैक',
   'unit.PACK_12': '12 का पैक',
   'unit.TRAY_30': '30 की ट्रे',
+  'goBack': 'वापस जाएँ',
 };

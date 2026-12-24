@@ -101,6 +101,11 @@ public class OrderControllers {
             return ResponseEntity.noContent().build();
         }
 
+        @PostMapping("/{id}/cancel")
+        public OrderDtos.Order cancel(@PathVariable long id, @Valid @RequestBody OrderDtos.ShopCancelReq r) {
+            return orders.retailerCancel(id, r, AuthUser.current());
+        }
+
         @PostMapping("/{id}/cod-collection")
         public OrderDtos.Order cod(@PathVariable long id, @Valid @RequestBody OrderDtos.CodReq r) {
             AuthUser u = AuthUser.current();

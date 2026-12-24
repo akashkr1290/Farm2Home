@@ -150,6 +150,16 @@ class _RetailerOrderDetailState extends State<RetailerOrderDetail> {
     if (mounted) Navigator.pop(context);
   }
 
+  Future<void> _cancel() async {
+    final r = await showModalBottomSheet<(String, String?)>(
+      context: context,
+      isScrollControlled: true,
+      builder: (_) => const _CancelSheet(),
+    );
+    if (r == null || !mounted) return;
+    await _run(() => context.api.post('$_base/cancel', body: {'reason': r.$1, 'note': r.$2}));
+  }
+
   Future<void> _collect(Order o) async {
     final mode = await showDialog<String>(
       context: context,
@@ -188,8 +198,15 @@ class _RetailerOrderDetailState extends State<RetailerOrderDetail> {
       },
       if (canCollect) big('rt.collectBtn', Icons.currency_rupee, () => _collect(o)),
       if (o.status == OrderStatus.out) small('rt.failed', Icons.report_problem_outlined, _failed),
-      if ({OrderStatus.confirmed, OrderStatus.accepted, OrderStatus.preparing}.contains(o.status))
+      if ({OrderStatus.confirmed, OrderStatus.accepted, OrderStatus.preparing}.contains(o.status)) ...[
         small('rt.cannot', Icons.undo, _cannot),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(foregroundColor: SoftColors.bad),
+          onPressed: _busy ? null : _cancel,
+          icon: const Icon(Icons.close),
+          label: Text(context.tr('ord.cancel')),
+        ),
+      ],
     ];
   }
 
@@ -310,4 +327,77 @@ class _FailDialogState extends State<_FailDialog> {
       ),
     ],
   );
+}
+
+/// Why the shop cancels: a ready reason, or its own words for "other".
+class _CancelSheet extends StatefulWidget {
+  const _CancelSheet();
+
+  @override
+  State<_CancelSheet> createState() => _CancelSheetState();
+}
+
+class _CancelSheetState extends State<_CancelSheet> {
+  static const reasons = ['EGGS_FINISHED', 'EGGS_BROKEN', 'CUSTOMER_ASKED', 'SHOP_CLOSING', 'OTHER'];
+  String? _reason;
+  final _note = TextEditingController();
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final note = _note.text.trim();
+    final ready = _reason != null && (_reason != 'OTHER' || note.isNotEmpty);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.tr('rt.cancelWhy'), style: Theme.of(context).textTheme.titleLarge),
+            RadioGroup<String>(
+              groupValue: _reason,
+              onChanged: (v) => setState(() => _reason = v),
+              child: Column(
+                children: [
+                  for (final r in reasons)
+                    RadioListTile<String>(
+                      contentPadding: EdgeInsets.zero,
+                      value: r,
+                      title: Text(context.tr('cancel.$r')),
+                    ),
+                ],
+              ),
+            ),
+            if (_reason == 'OTHER')
+              TextField(
+                controller: _note,
+                autofocus: true,
+                maxLength: 160,
+                decoration: InputDecoration(labelText: context.tr('reason')),
+                onChanged: (_) => setState(() {}),
+              ),
+            if (_reason == 'EGGS_FINISHED' || _reason == 'EGGS_BROKEN')
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(context.tr('rt.cancelBlocks'), style: TextStyle(color: SoftColors.warn)),
+              ),
+            Text(context.tr('rt.cancelInfo'), style: TextStyle(color: SoftColors.muted)),
+            const SizedBox(height: 12),
+            FilledButton(
+              onPressed: ready ? () => Navigator.pop(context, (_reason!, note.isEmpty ? null : note)) : null,
+              child: Text(context.tr('ord.cancel')),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(onPressed: () => Navigator.pop(context), child: Text(context.tr('goBack'))),
+          ],
+        ),
+      ),
+    );
+  }
 }

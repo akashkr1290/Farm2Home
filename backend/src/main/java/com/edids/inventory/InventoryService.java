@@ -237,6 +237,18 @@ public class InventoryService {
         }
     }
 
+    /** Order cancelled because its eggs are broken or missing: reserved -> blocked, so nobody can buy them. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void blockReserved(List<Allocation> allocs, Ref ref, String reason, Long userId) {
+        for (Allocation a : sorted(allocs)) {
+            ShopRow r = lockShopById(a.retailerInventoryId());
+            if (r.reservedQty() < a.qty()) throw ApiException.conflict("INVALID_STATE", "Reserved quantity mismatch");
+            db.sql("UPDATE retailer_inventory SET reserved_qty = reserved_qty - ?, blocked_qty = blocked_qty + ?, version = version + 1 WHERE id = ?")
+                    .params(a.qty(), a.qty(), r.id()).update();
+            ledgerShop("BLOCK", lockShopById(r.id()), a.qty(), ref, reason, userId);
+        }
+    }
+
     /** Delivered: reserved eggs leave the shop. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void sell(List<Allocation> allocs, Ref ref, Long userId) {
