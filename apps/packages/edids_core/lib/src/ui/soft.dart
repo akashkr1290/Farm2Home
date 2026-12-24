@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:material_ui/material_ui.dart';
 
 /// Colours of the "Amber Gold" look, in the light or the dark theme.
@@ -149,7 +151,65 @@ class SoftInputBorder extends OutlineInputBorder {
   }
 }
 
-/// Raised box for one icon.
+/// Liquid glass: 75% opaque, with light from the top left and, when [blur] is set, a soft view of what lies behind.
+/// Blur costs drawing time, so it is only for the few things that float above a list.
+class Glass extends StatelessWidget {
+  const Glass({super.key, required this.child, this.radius = 26, this.color, this.blur = true});
+  final Widget child;
+  final double radius;
+  final Color? color;
+  final bool blur;
+  static const opacity = 0.75;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = BorderRadius.circular(radius);
+    final fill = color ?? SoftColors.raised;
+    final light = Colors.white.withValues(alpha: SoftColors.dark ? 0.16 : 0.7);
+    final glass = DecoratedBox(
+      position: DecorationPosition.background,
+      decoration: BoxDecoration(
+        borderRadius: box,
+        color: fill.withValues(alpha: opacity),
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: box,
+          border: Border.all(color: light),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              light,
+              light.withValues(alpha: 0),
+              light.withValues(alpha: light.a * 0.35),
+            ],
+            stops: const [0, 0.45, 1],
+          ),
+        ),
+        child: Material(type: MaterialType.transparency, child: child),
+      ),
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: box,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: SoftColors.dark ? 0.5 : 0.18),
+            blurRadius: blur ? 14 : 6,
+            blurStyle: BlurStyle.outer,
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: box,
+        child: blur ? BackdropFilter(filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10), child: glass) : glass,
+      ),
+    );
+  }
+}
+
+/// Glass box for one icon.
 class SoftIcon extends StatelessWidget {
   const SoftIcon(this.icon, {super.key, this.color, this.size = 46});
   final IconData icon;
@@ -157,9 +217,9 @@ class SoftIcon extends StatelessWidget {
   final double size;
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: SoftColors.raised,
-    shape: const SoftBorder(radius: 15, depth: 3),
+  Widget build(BuildContext context) => Glass(
+    radius: 15,
+    blur: false,
     child: SizedBox.square(
       dimension: size,
       child: Icon(icon, color: color ?? SoftColors.goldDark, size: size * 0.5),
@@ -246,9 +306,10 @@ class SoftAction extends StatelessWidget {
               border: selected ? Border.all(color: SoftColors.gold, width: 2) : null,
               borderRadius: BorderRadius.circular(18),
             ),
-            child: Material(
-              color: selected ? SoftColors.goldTint : SoftColors.raised,
-              shape: const SoftBorder(radius: 18, depth: 4),
+            child: Glass(
+              radius: 18,
+              blur: false,
+              color: selected ? SoftColors.goldTint : null,
               child: SizedBox.square(
                 dimension: 60,
                 child: Icon(icon, size: 26, color: selected ? SoftColors.goldDark : SoftColors.ink),
@@ -352,9 +413,7 @@ class SoftNavBar extends StatelessWidget {
     top: false,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: Material(
-        color: SoftColors.raised,
-        shape: const SoftBorder(radius: 26),
+      child: Glass(
         child: Row(
           children: [
             for (final (i, (icon, label)) in items.indexed)
