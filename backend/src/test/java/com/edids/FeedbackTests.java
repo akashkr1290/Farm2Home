@@ -23,6 +23,9 @@ class FeedbackTests extends IntegrationTestBase {
         long id = o.get("id").asLong();
         String url = "/api/v1/customer/orders/" + id + "/rating";
 
+        // the customer sees when to expect the eggs: the end of "30-60 min"
+        assertThat(java.time.Duration.between(java.time.LocalDateTime.parse(o.get("confirmedAt").asText()),
+                java.time.LocalDateTime.parse(o.get("expectedAt").asText())).toMinutes()).isEqualTo(60);
         json(post(url), c.token(), "{\"rating\":5}", 409);
         deliver(shopToken, id, o.get("deliveryCode").asText());
         json(post(url), c.token(), "{\"rating\":6}", 400);

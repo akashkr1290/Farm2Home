@@ -23,8 +23,11 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static com.edids.order.OrderStatus.*;
 
@@ -463,15 +466,26 @@ public class OrderService {
                 .param("hours", ComplaintService.HOURS)
                 .param("id", id).query(H.class).optional().orElseThrow(() -> ApiException.notFound("Order"));
         List<OrderDtos.Line> lines = db.sql("""
-                SELECT product_id, product_name_snapshot AS product_name, sale_unit, unit_count, egg_qty, unit_price, line_total
-                FROM order_items WHERE order_id = ? ORDER BY id""").param(id).query(OrderDtos.Line.class).list();
+                SELECT oi.product_id, oi.product_name_snapshot AS product_name, oi.sale_unit, oi.unit_count, oi.egg_qty, oi.unit_price,
+                       oi.line_total, p.image_url
+                FROM order_items oi JOIN products p ON p.id = oi.product_id WHERE oi.order_id = ? ORDER BY oi.id""").param(id).query(OrderDtos.Line.class).list();
         List<OrderDtos.Event> tl = db.sql("""
                 SELECT from_status, to_status, changed_by_role, reason, changed_at FROM order_status_history WHERE order_id = ? ORDER BY id""")
                 .param(id).query(OrderDtos.Event.class).list();
         return new OrderDtos.Order(h.id(), h.orderNo(), h.customerId(), h.customerName(), h.customerMobile(), formatAddress(h.snapshot()),
                 h.retailerId(), h.shopName(), h.shopMobile(), h.status(), h.paymentMethod(), h.paymentStatus(), h.itemsTotal(),
-                h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(), h.deliveredAt(), h.deliveryPhotoId(),
+                h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(), expectedAt(h.confirmedAt()), h.deliveredAt(), h.deliveryPhotoId(),
                 h.rating(), h.ratingRemarks(), h.supportUntil(), h.complaintId(), lines, tl);
+    }
+
+    private static final Pattern TIME = Pattern.compile("(\\d{1,3})\\s*(min|मिनट|h|घंट)", Pattern.CASE_INSENSITIVE);
+
+    /** Latest time promised by the owner's delivery text, such as "30-60 min" or "2 hours"; null when it names no time. */
+    private LocalDateTime expectedAt(LocalDateTime confirmedAt) {
+        Matcher m = TIME.matcher(settings.get("expected_delivery_text", ""));
+        if (confirmedAt == null || !m.find()) return null;
+        boolean hours = m.group(2).equalsIgnoreCase("h") || m.group(2).equals("घंट");
+        return confirmedAt.plusMinutes(Long.parseLong(m.group(1)) * (hours ? 60 : 1));
     }
 
     public OrderDtos.Order getForCustomer(long id, long customerId) {

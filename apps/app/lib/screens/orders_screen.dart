@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
+import '../customer_state.dart';
 import '../payment.dart';
 import '../photo.dart';
+import 'checkout_screen.dart';
+import 'order_cards.dart';
 import 'rating_card.dart';
 import 'support_screen.dart';
 
@@ -121,6 +124,16 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     _view.currentState?.reload();
   }
 
+  /// Puts the same eggs in the cart again and opens it; prices and stock are checked there.
+  Future<void> _again(Order o) async {
+    final st = CustomerScope.read(context);
+    if (st.selected == null) return showSnack(context, context.tr('addr.none'));
+    for (final l in o.items) {
+      st.setQty(l.productId, l.saleUnit, max(l.unitCount, st.qty(l.productId, l.saleUnit)));
+    }
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => const CheckoutScreen()));
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.tr('orders.detail'))),
@@ -129,157 +142,61 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
       load: () =>
           context.api.getCached('/customer/orders/${widget.orderId}', (j) => Order.fromJson(j as Map<String, dynamic>)),
       builder: (context, o) => ListView(
-        padding: const EdgeInsets.all(12),
-        children: [
-          _Header(o),
-          if (o.isOpen && o.deliveryCode != null) _DeliveryCode(o.deliveryCode!),
-          if (o.needsOnlinePayment) PayNowCard(order: o, onPaid: () => _view.currentState?.reload()),
-          if (o.isOpen && o.status != OrderStatus.out && o.status != OrderStatus.failed)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.close),
-                label: Text(context.tr('orders.cancel')),
-                onPressed: () => _cancel(o),
-              ),
-            ),
-          if (o.status == OrderStatus.delivered) RatingCard(o, onRated: _rated),
-          if (o.status == OrderStatus.delivered) SupportCard(o, onOpen: () => _support(o)),
-          _Bill(o),
-          if (o.deliveryPhotoId != null)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: ServerPhoto(o.deliveryPhotoId!, label: context.tr('photo.delivery')),
-              ),
-            ),
-          _Timeline(o),
-        ],
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        children: o.isOpen ? _open(context, o) : _closed(context, o),
       ),
     ),
   );
-}
 
-class _Header extends StatelessWidget {
-  const _Header(this.o);
-  final Order o;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final step = OrderStatus.flow.indexOf(o.status);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(child: Text(o.orderNo, style: Theme.of(context).textTheme.titleMedium)),
-                StatusChip(o.status),
-              ],
-            ),
-            const SizedBox(height: 12),
-            if (step >= 0)
-              for (var i = 0; i < OrderStatus.flow.length; i++)
-                Row(
-                  children: [
-                    Icon(
-                      i <= step ? Icons.check_circle : Icons.radio_button_unchecked,
-                      color: i <= step ? SoftColors.good : cs.outline,
-                      size: 22,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      context.tr('status.${OrderStatus.flow[i]}'),
-                      style: TextStyle(fontWeight: i == step ? FontWeight.bold : FontWeight.normal, height: 2),
-                    ),
-                  ],
-                )
-            else if (o.status == OrderStatus.failed)
-              Text(context.tr('orders.failedInfo'), style: TextStyle(color: cs.error))
-            else if (o.cancelReason != null)
-              Text('${context.tr('reason')}: ${o.cancelReason}'),
-            const Divider(height: 24),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.storefront),
-              title: Text(o.shopName ?? ''),
-              subtitle: Text(o.deliveryAddress ?? ''),
-              trailing: o.shopMobile == null
-                  ? null
-                  : IconButton.filledTonal(
-                      tooltip: context.tr('call'),
-                      icon: const Icon(Icons.call),
-                      onPressed: () => launchUrl(Uri(scheme: 'tel', path: o.shopMobile)),
-                    ),
-            ),
-          ],
+  List<Widget> _open(BuildContext context, Order o) => [
+    ArrivalCard(o),
+    if (o.deliveryCode != null) DeliveryCodeCard(o.deliveryCode!),
+    if (o.needsOnlinePayment) PayNowCard(order: o, onPaid: () => _view.currentState?.reload()),
+    if (o.status == OrderStatus.failed)
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Text(context.tr('orders.failedInfo'), style: TextStyle(color: SoftColors.bad)),
+        ),
+      )
+    else
+      StepsCard(o),
+    ShopCard(o),
+    ItemsCard(o),
+    BillCard(o),
+    OrderFactsCard(o),
+    if (o.status != OrderStatus.out && o.status != OrderStatus.failed)
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+        child: OutlinedButton.icon(
+          icon: const Icon(Icons.close),
+          label: Text(context.tr('orders.cancel')),
+          onPressed: () => _cancel(o),
         ),
       ),
-    );
-  }
-}
+  ];
 
-class _DeliveryCode extends StatelessWidget {
-  const _DeliveryCode(this.code);
-  final String code;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    color: Theme.of(context).colorScheme.secondaryContainer,
-    child: ListTile(
-      leading: const Icon(Icons.pin_outlined, size: 32),
-      title: Text(context.tr('orders.code')),
-      subtitle: Text(context.tr('orders.codeHint')),
-      trailing: Text(code, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold, letterSpacing: 4)),
-    ),
-  );
-}
-
-class _Bill extends StatelessWidget {
-  const _Bill(this.o);
-  final Order o;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        children: [
-          for (final l in o.items) InfoRow(l.text(context.tr), money(l.lineTotal)),
-          const Divider(),
-          InfoRow(context.tr('cart.itemsTotal'), money(o.itemsTotal)),
-          InfoRow(context.tr('cart.delivery'), money(o.deliveryCharge)),
-          InfoRow(context.tr('total'), money(o.grandTotal), bold: true),
-          InfoRow(
-            context.tr('cart.payment'),
-            '${context.tr('pay.${o.paymentMethod}')} · ${context.tr('payst.${o.paymentStatus}')}',
+  List<Widget> _closed(BuildContext context, Order o) {
+    final delivered = o.status == OrderStatus.delivered;
+    return [
+      OutcomeCard(o),
+      if (o.needsOnlinePayment) PayNowCard(order: o, onPaid: () => _view.currentState?.reload()),
+      if (delivered) ...[RatingCard(o, onRated: _rated), SupportCard(o, onOpen: () => _support(o))],
+      ItemsCard(o),
+      BillCard(o),
+      if (o.deliveryPhotoId != null)
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: ServerPhoto(o.deliveryPhotoId!, label: context.tr('photo.delivery')),
           ),
-        ],
+        ),
+      ShopCard(o),
+      OrderFactsCard(o),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: FilledButton(onPressed: () => _again(o), child: Text(context.tr('orders.again'))),
       ),
-    ),
-  );
-}
-
-class _Timeline extends StatelessWidget {
-  const _Timeline(this.o);
-  final Order o;
-
-  @override
-  Widget build(BuildContext context) => Card(
-    child: ExpansionTile(
-      title: Text(context.tr('orders.history')),
-      children: [
-        for (final e in o.timeline.reversed)
-          ListTile(
-            dense: true,
-            title: Text(context.tr('status.${e.toStatus}')),
-            subtitle: e.reason == null ? null : Text(e.reason!),
-            trailing: Text(dateTimeText(e.changedAt)),
-          ),
-      ],
-    ),
-  );
+    ];
+  }
 }

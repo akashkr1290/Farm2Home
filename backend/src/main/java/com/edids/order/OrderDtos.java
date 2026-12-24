@@ -49,7 +49,8 @@ public final class OrderDtos {
 
     public record CodReq(@NotNull @DecimalMin("0.01") BigDecimal amount, @Pattern(regexp = "CASH|UPI_SHOP") String mode) {}
 
-    public record Line(long productId, String productName, String saleUnit, int unitCount, int eggQty, BigDecimal unitPrice, BigDecimal lineTotal) {}
+    public record Line(long productId, String productName, String saleUnit, int unitCount, int eggQty, BigDecimal unitPrice, BigDecimal lineTotal,
+                       String imageUrl) {}
 
     public record Event(String fromStatus, String toStatus, String changedByRole, String reason, LocalDateTime changedAt) {}
 
@@ -57,13 +58,13 @@ public final class OrderDtos {
                         String deliveryAddress, long retailerId, String shopName, String shopMobile,
                         String status, String paymentMethod, String paymentStatus, BigDecimal itemsTotal,
                         BigDecimal deliveryCharge, BigDecimal grandTotal, String deliveryCode, String cancelReason,
-                        LocalDateTime confirmedAt, LocalDateTime deliveredAt, Long deliveryPhotoId, Integer rating, String ratingRemarks,
+                        LocalDateTime confirmedAt, LocalDateTime expectedAt, LocalDateTime deliveredAt, Long deliveryPhotoId, Integer rating, String ratingRemarks,
                         LocalDateTime supportUntil, Long complaintId,
                         List<Line> items, List<Event> timeline) {
         /** For the shop: never the OTP or the rating, and the contact details only while the order is recent. */
         Order forShop(String mobile, String address) {
             return new Order(id, orderNo, customerId, customerName, mobile, address, retailerId, shopName, shopMobile, status,
-                    paymentMethod, paymentStatus, itemsTotal, deliveryCharge, grandTotal, null, cancelReason, confirmedAt, deliveredAt,
+                    paymentMethod, paymentStatus, itemsTotal, deliveryCharge, grandTotal, null, cancelReason, confirmedAt, expectedAt, deliveredAt,
                     deliveryPhotoId, null, null, null, complaintId, items, timeline);
         }
     }

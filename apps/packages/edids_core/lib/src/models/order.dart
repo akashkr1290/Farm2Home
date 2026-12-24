@@ -35,6 +35,7 @@ class OrderLine {
     this.eggQty,
     this.unitPrice,
     this.lineTotal,
+    this.imageUrl,
   );
   final int productId;
   final String productName;
@@ -43,6 +44,7 @@ class OrderLine {
   final int eggQty;
   final double unitPrice;
   final double lineTotal;
+  final String? imageUrl;
 
   /// "2 × Desi egg (Tray of 30)"; pass `context.tr`.
   String text(String Function(String key) tr) =>
@@ -56,6 +58,7 @@ class OrderLine {
     asInt(j['eggQty']),
     asDouble(j['unitPrice']),
     asDouble(j['lineTotal']),
+    asStr(j['imageUrl']),
   );
 }
 
@@ -98,6 +101,7 @@ class Order {
     this.deliveryCode,
     this.cancelReason,
     this.confirmedAt,
+    this.expectedAt,
     this.deliveredAt,
     this.deliveryPhotoId,
     this.rating,
@@ -129,6 +133,9 @@ class Order {
   final String? deliveryCode;
   final String? cancelReason;
   final DateTime? confirmedAt;
+
+  /// Promised by the shop's delivery time, not measured on the road.
+  final DateTime? expectedAt;
   final DateTime? deliveredAt;
 
   /// The shop's photo at the customer's door; gone after a month.
@@ -197,6 +204,7 @@ class Order {
     deliveryCode: asStr(j['deliveryCode']),
     cancelReason: asStr(j['cancelReason']),
     confirmedAt: asUtcTime(j['confirmedAt']),
+    expectedAt: asUtcTime(j['expectedAt']),
     deliveredAt: asUtcTime(j['deliveredAt']),
     deliveryPhotoId: asIntOrNull(j['deliveryPhotoId']),
     rating: asIntOrNull(j['rating']),
