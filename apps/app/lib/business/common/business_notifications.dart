@@ -1,0 +1,26 @@
+import 'package:edids_core/edids_core.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../owner/batch_requests_screen.dart';
+import '../owner/orders_screen.dart';
+import '../retailer/batch_requests_screen.dart';
+import '../retailer/orders_screen.dart';
+
+/// Notifications of the shop and the farm; a tap opens what the message is about.
+class BusinessNotifications extends StatelessWidget {
+  const BusinessNotifications({super.key});
+
+  static Widget? _screen(AppNotification n, {required bool shop}) => switch (n.refType) {
+    'ORDER' => shop ? RetailerOrderDetail(orderId: n.refId!) : OwnerOrderDetail(orderId: n.refId!),
+    'BATCH_REQUEST' => shop ? const ShopBatchRequestsScreen() : OwnerBatchRequestDetail(requestId: n.refId!),
+    _ => null,
+  };
+
+  @override
+  Widget build(BuildContext context) => NotificationsScreen(
+    onOpen: (context, n) {
+      final screen = n.refId == null ? null : _screen(n, shop: context.sessions.current!.isRetailer);
+      if (screen != null) Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+    },
+  );
+}

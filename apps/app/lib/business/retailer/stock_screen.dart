@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../owner/stock_screen.dart';
+import 'batch_requests_screen.dart';
 
 /// This shop's eggs by batch: in hand, reserved for orders, sellable (FR-012, FR-015).
 class RetailerStockScreen extends StatefulWidget {
@@ -72,6 +73,11 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.tr('rt.stock'))),
+    floatingActionButton: FloatingActionButton.extended(
+      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ShopBatchRequestsScreen())),
+      icon: const Icon(Icons.move_to_inbox_outlined),
+      label: Text(context.tr('req.ask')),
+    ),
     body: AsyncView<List<ShopBatch>>(
       key: _view,
       load: () => context.api.getCached('/retailer/inventory', (j) => asList(j, ShopBatch.fromJson)),
@@ -83,6 +89,7 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
           byProduct[b.productName] = (byProduct[b.productName] ?? 0) + b.available;
         }
         return ListView(
+          padding: const EdgeInsets.only(bottom: 88),
           children: [
             Card(
               color: Theme.of(context).colorScheme.primaryContainer,

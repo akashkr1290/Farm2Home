@@ -1,9 +1,11 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/business_notifications.dart';
 import '../common/logout_tile.dart';
 import 'admin_screens.dart';
 import 'admin_tools.dart';
+import 'batch_requests_screen.dart';
 import 'dashboard_screen.dart';
 import 'dispatch_screen.dart';
 import 'orders_screen.dart';
@@ -59,6 +61,7 @@ class MenuEntry {
 /// Screens listed under More. Features add their entries here.
 final List<MenuEntry> ownerMenu = [
   MenuEntry(Icons.local_shipping_outlined, 'disp.title', (_) => const DispatchesScreen()),
+  MenuEntry(Icons.move_to_inbox_outlined, 'req.title', (_) => const OwnerBatchRequestsScreen()),
   MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen()),
   MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
   MenuEntry(Icons.payments_outlined, 'payments.title', (_) => const PaymentsScreen(), ownerOnly: true),
@@ -96,7 +99,7 @@ class OwnerMoreScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
             title: Text(context.tr('notifications')),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessNotifications())),
           ),
           const Divider(),
           const SettingsTiles(),

@@ -1,7 +1,9 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/business_notifications.dart';
 import '../common/logout_tile.dart';
+import 'batch_requests_screen.dart';
 import 'orders_screen.dart';
 import 'receive_screen.dart';
 import 'shop_screen.dart';
@@ -44,6 +46,7 @@ class _RetailerHomeState extends State<RetailerHome> {
 
 /// Screens listed under More for retailers.
 final List<(IconData, String, WidgetBuilder)> retailerMenu = [
+  (Icons.move_to_inbox_outlined, 'req.mine', (_) => const ShopBatchRequestsScreen()),
   (Icons.storefront, 'rt.myShop', (_) => const MyShopScreen()),
   (Icons.bar_chart, 'rep.title', (_) => const RetailerReportsScreen()),
 ];
@@ -74,7 +77,7 @@ class RetailerMoreScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
             title: Text(context.tr('notifications')),
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessNotifications())),
           ),
           const Divider(),
           const SettingsTiles(),

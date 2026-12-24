@@ -4,6 +4,7 @@ import com.edids.common.ApiException;
 import com.edids.inventory.InventoryService;
 import com.edids.inventory.InventoryService.Ref;
 import com.edids.notification.NotificationService;
+import com.edids.request.BatchRequestService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,16 +23,18 @@ public class DispatchService {
     private final JdbcClient db;
     private final InventoryService inv;
     private final NotificationService notify;
+    private final BatchRequestService requests;
 
-    public DispatchService(JdbcClient db, InventoryService inv, NotificationService notify) {
-        this.db = db; this.inv = inv; this.notify = notify;
+    public DispatchService(JdbcClient db, InventoryService inv, NotificationService notify, BatchRequestService requests) {
+        this.db = db; this.inv = inv; this.notify = notify; this.requests = requests;
     }
 
     /** A line is either a product quantity (system picks FEFO batches) or a specific batch (owner override). */
     public record Line(Long productId, Long batchId, @NotNull @Positive @Max(1_000_000) Integer qty) {}
 
+    /** requestId: the accepted request of the shop that this dispatch answers, if any. */
     public record CreateReq(@NotNull Long retailerId, @NotEmpty @Size(max = 50) List<@Valid Line> lines,
-                            @Size(max = 200) String vehicleOrNote, @Size(max = 300) String remarks, Boolean draft) {}
+                            @Size(max = 200) String vehicleOrNote, @Size(max = 300) String remarks, Boolean draft, Long requestId) {}
 
     public record ReceiveLine(@NotNull Long itemId, @NotNull @PositiveOrZero Integer receivedQty,
                               @PositiveOrZero Integer damagedQty, @PositiveOrZero Integer shortQty) {}
@@ -89,6 +92,7 @@ public class DispatchService {
             db.sql("INSERT INTO stock_dispatch_items (dispatch_id, batch_id, product_id, dispatched_qty) VALUES (?,?,?,?)")
                     .params(id, e.getKey(), pid, e.getValue()).update();
         }
+        if (r.requestId() != null) requests.attachDispatch(r.requestId(), r.retailerId(), id);
         if (!draft) send(id, userId);
         return get(id);
     }

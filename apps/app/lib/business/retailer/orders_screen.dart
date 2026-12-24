@@ -4,6 +4,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/business_notifications.dart';
 import '../common/order_widgets.dart';
 
 /// Orders assigned to this shop (FR-036..FR-040).
@@ -54,7 +55,7 @@ class _RetailerOrdersScreenState extends State<RetailerOrdersScreen> {
       subtitle: context.tr('role.RETAILER'),
       actions: [
         NotificationBell(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessNotifications())),
         ),
       ],
     ),

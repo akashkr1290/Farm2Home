@@ -1,6 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/business_notifications.dart';
 import 'admin_screens.dart';
 import 'dispatch_screen.dart';
 import 'products_screen.dart';
@@ -46,7 +47,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       actions: [
         NotificationBell(
           key: _bell,
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessNotifications())),
         ),
       ],
     ),

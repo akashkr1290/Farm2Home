@@ -6,6 +6,7 @@ export 'src/api_exception.dart';
 export 'src/config.dart';
 export 'src/offline_cache.dart';
 export 'src/session.dart';
+export 'src/models/batch_request.dart';
 export 'src/models/catalog.dart';
 export 'src/models/customer.dart';
 export 'src/models/json.dart';

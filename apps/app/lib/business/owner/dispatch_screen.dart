@@ -244,7 +244,10 @@ class DispatchSummary extends StatelessWidget {
 /// Create a dispatch: pick a shop and the eggs per variety. The farm picks
 /// batches first-expiry-first unless a batch is chosen.
 class DispatchFormScreen extends StatefulWidget {
-  const DispatchFormScreen({super.key});
+  const DispatchFormScreen({super.key, this.request});
+
+  /// Fills in the shop and the accepted eggs of this request.
+  final BatchRequest? request;
 
   @override
   State<DispatchFormScreen> createState() => _DispatchFormScreenState();
@@ -283,11 +286,29 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
             _shops = asList(r[0], Retailer.fromJson).where((s) => s.active).toList();
             _products = asList(r[1], Product.fromJson).where((p) => p.active).toList();
             _batches = asList(r[2], Batch.fromJson).where((b) => b.farmAvailable > 0).toList();
+            _fillFromRequest();
           });
         })
         .catchError((Object e) {
           if (mounted) showError(context, e);
         });
+  }
+
+  void _fillFromRequest() {
+    final q = widget.request;
+    if (q == null) return;
+    _shop = _shops.where((s) => s.id == q.retailerId).firstOrNull;
+    final wanted = [
+      for (final i in q.items)
+        if ((i.acceptedUnits ?? 0) > 0)
+          _Line()
+            ..product = _products.where((p) => p.id == i.productId).firstOrNull
+            ..qty.text = '${i.acceptedUnits! * i.unitSize}',
+    ];
+    if (wanted.isEmpty) return;
+    _lines
+      ..clear()
+      ..addAll(wanted);
   }
 
   int _available(Product p) => _batches.where((b) => b.productId == p.id).fold(0, (s, b) => s + b.farmAvailable);
@@ -304,6 +325,7 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
       'vehicleOrNote': trimOrNull(_vehicle),
       'remarks': trimOrNull(_remarks),
       'draft': _draft,
+      'requestId': widget.request?.id,
     };
     final ok = await guard(context, () => context.api.post('/admin/dispatches', body: body));
     if (!mounted) return;
@@ -322,12 +344,21 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (widget.request != null)
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.move_to_inbox_outlined),
+                title: Text(context.tr('req.no', {'no': widget.request!.requestNo})),
+                subtitle: Text(context.tr('req.neededOn', {'date': dateText(widget.request!.neededBy)})),
+              ),
+            ),
           DropdownButtonFormField<Retailer>(
+            key: ValueKey(_shop?.id),
             initialValue: _shop,
             decoration: InputDecoration(labelText: context.tr('disp.shop')),
             validator: (v) => v == null ? context.tr('required') : null,
             items: [for (final s in _shops) DropdownMenuItem(value: s, child: Text('${s.shopName} (${s.code})'))],
-            onChanged: (v) => setState(() => _shop = v),
+            onChanged: widget.request == null ? (v) => setState(() => _shop = v) : null,
           ),
           const SizedBox(height: 8),
           for (var i = 0; i < _lines.length; i++) _lineCard(i),
@@ -360,6 +391,7 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
       ..sort((a, b) => (a.bestBeforeDate ?? DateTime(2100)).compareTo(b.bestBeforeDate ?? DateTime(2100)));
     final max = l.batch?.farmAvailable ?? (l.product == null ? 0 : _available(l.product!));
     return Card(
+      key: ObjectKey(l),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.all(12),

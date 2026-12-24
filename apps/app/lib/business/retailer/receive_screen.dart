@@ -1,6 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/business_notifications.dart';
 import '../owner/dispatch_screen.dart';
 
 /// Stock sent by the farm to this shop; confirm what arrived (FR-014, FR-019).
@@ -21,7 +22,7 @@ class _ReceiveScreenState extends State<ReceiveScreen> {
       title: Text(context.tr('rt.receive')),
       actions: [
         NotificationBell(
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const BusinessNotifications())),
         ),
       ],
     ),
