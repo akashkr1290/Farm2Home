@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/business_notifications.dart';
+import '../common/complaints_screen.dart';
 import '../common/logout_tile.dart';
 import 'batch_requests_screen.dart';
 import 'orders_screen.dart';
@@ -47,6 +48,7 @@ class _RetailerHomeState extends State<RetailerHome> {
 /// Screens listed under More for retailers.
 final List<(IconData, String, WidgetBuilder)> retailerMenu = [
   (Icons.move_to_inbox_outlined, 'req.mine', (_) => const ShopBatchRequestsScreen()),
+  (Icons.support_agent, 'cmp.title', (_) => const ComplaintsScreen()),
   (Icons.storefront, 'rt.myShop', (_) => const MyShopScreen()),
   (Icons.bar_chart, 'rep.title', (_) => const RetailerReportsScreen()),
 ];

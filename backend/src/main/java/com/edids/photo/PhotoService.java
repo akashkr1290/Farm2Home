@@ -94,10 +94,12 @@ public class PhotoService {
         }
     }
 
-    /** Every night: photos older than a month, and files that no longer belong to an order. */
+    /** Every night: photos older than a month, unless a complaint still waits for them, and files without an order. */
     @Scheduled(cron = "0 45 3 * * *", zone = "${edids.business-zone:Asia/Kolkata}")
     public void cleanup() {
-        int old = db.sql("DELETE FROM photos WHERE created_at < NOW(3) - INTERVAL ? DAY").param(keepDays).update();
+        int old = db.sql("""
+                DELETE FROM photos WHERE created_at < NOW(3) - INTERVAL ? DAY
+                AND order_id NOT IN (SELECT order_id FROM complaints WHERE status = 'OPEN')""").param(keepDays).update();
         if (!Files.isDirectory(dir)) return;
         // files first, names second: a photo saved in between is newer than the hour checked below
         int files = 0;

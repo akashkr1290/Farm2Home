@@ -8,6 +8,7 @@ export 'src/offline_cache.dart';
 export 'src/session.dart';
 export 'src/models/batch_request.dart';
 export 'src/models/catalog.dart';
+export 'src/models/complaint.dart';
 export 'src/models/customer.dart';
 export 'src/models/json.dart';
 export 'src/models/notification.dart';

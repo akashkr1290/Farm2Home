@@ -51,12 +51,13 @@ public final class OrderDtos {
                         String status, String paymentMethod, String paymentStatus, BigDecimal itemsTotal,
                         BigDecimal deliveryCharge, BigDecimal grandTotal, String deliveryCode, String cancelReason,
                         LocalDateTime confirmedAt, LocalDateTime deliveredAt, Long deliveryPhotoId, Integer rating, String ratingRemarks,
+                        LocalDateTime supportUntil, Long complaintId,
                         List<Line> items, List<Event> timeline) {
         /** For the shop: never the OTP or the rating, and the contact details only while the order is recent. */
         Order forShop(String mobile, String address) {
             return new Order(id, orderNo, customerId, customerName, mobile, address, retailerId, shopName, shopMobile, status,
                     paymentMethod, paymentStatus, itemsTotal, deliveryCharge, grandTotal, null, cancelReason, confirmedAt, deliveredAt,
-                    deliveryPhotoId, null, null, items, timeline);
+                    deliveryPhotoId, null, null, null, complaintId, items, timeline);
         }
     }
 

@@ -261,14 +261,24 @@ public class InventoryService {
         }
     }
 
+    /** Free eggs for a solved complaint: they leave the shop as wastage, oldest batch first. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void giveReplacement(long retailerId, long productId, int qty, Ref ref, String reason, long userId) {
+        List<Allocation> allocs = reserve(retailerId, productId, qty, ref, userId);
+        if (allocs == null) throw ApiException.conflict("INSUFFICIENT_STOCK", "The shop does not have " + qty + " free eggs of this variety");
+        writeOff(allocs, ref, reason, userId);
+    }
+
     /** Delivery failed and eggs broken: reserved -> written off. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void writeOffReserved(List<Allocation> allocs, Ref ref, Long userId) {
+    public void writeOffReserved(List<Allocation> allocs, Ref ref, Long userId) { writeOff(allocs, ref, "Damaged during delivery", userId); }
+
+    private void writeOff(List<Allocation> allocs, Ref ref, String reason, Long userId) {
         for (Allocation a : sorted(allocs)) {
             ShopRow r = lockShopById(a.retailerInventoryId());
             db.sql("UPDATE retailer_inventory SET reserved_qty = reserved_qty - ?, on_hand_qty = on_hand_qty - ?, version = version + 1 WHERE id = ?")
                     .params(a.qty(), a.qty(), r.id()).update();
-            ledgerShop("WASTAGE", lockShopById(r.id()), a.qty(), ref, "Damaged during delivery", userId);
+            ledgerShop("WASTAGE", lockShopById(r.id()), a.qty(), ref, reason, userId);
         }
     }
 

@@ -99,7 +99,7 @@ class _FinishDeliveryScreenState extends State<FinishDeliveryScreen> {
                     PhotoBox(bytes: _photo, label: context.tr('fin.take'), busy: _sending, onTap: _takePhoto),
                   if (_hasPhoto) ...[
                     const SizedBox(height: 12),
-                    OutlinedButton(onPressed: _sending ? null : _takePhoto, child: Text(context.tr('fin.again'))),
+                    OutlinedButton(onPressed: _sending ? null : _takePhoto, child: Text(context.tr('photo.again'))),
                   ],
                 ],
               ),

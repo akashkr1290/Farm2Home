@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../payment.dart';
 import '../photo.dart';
 import 'rating_card.dart';
+import 'support_screen.dart';
 
 /// My orders, newest first (FR-033).
 class OrdersScreen extends StatefulWidget {
@@ -105,8 +106,18 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
-  void _rated(Order o) {
-    showSnack(context, context.tr('rate.thanks'));
+  Future<void> _rated(Order o) async {
+    _view.currentState?.reload();
+    if (o.rating! > 2 || !o.canComplain) return showSnack(context, context.tr('rate.thanks'));
+    final go = await showModalBottomSheet<bool>(context: context, builder: (_) => const LowRatingSheet());
+    if (go == true && mounted) await _support(o);
+  }
+
+  Future<void> _support(Order o) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => o.complaintId == null ? ComplaintFormScreen(o) : const SupportScreen()),
+    );
     _view.currentState?.reload();
   }
 
@@ -133,6 +144,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
               ),
             ),
           if (o.status == OrderStatus.delivered) RatingCard(o, onRated: _rated),
+          if (o.status == OrderStatus.delivered) SupportCard(o, onOpen: () => _support(o)),
           _Bill(o),
           if (o.deliveryPhotoId != null)
             Card(

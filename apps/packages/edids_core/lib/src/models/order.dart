@@ -88,6 +88,8 @@ class Order {
     this.deliveryPhotoId,
     this.rating,
     this.ratingRemarks,
+    this.supportUntil,
+    this.complaintId,
     this.items = const [],
     this.timeline = const [],
   });
@@ -121,10 +123,16 @@ class Order {
   /// 1 to 5 stars from the customer; null until they rate. Never sent to the shop.
   final int? rating;
   final String? ratingRemarks;
+
+  /// Egg problems can be reported until this time.
+  final DateTime? supportUntil;
+  final int? complaintId;
   final List<OrderLine> items;
   final List<OrderEvent> timeline;
 
   bool get isOpen => OrderStatus.open.contains(status);
+  bool get canComplain =>
+      status == OrderStatus.delivered && complaintId == null && (supportUntil?.isAfter(DateTime.now()) ?? false);
   bool get isPaid => paymentStatus == 'PAID';
   bool get needsOnlinePayment => paymentMethod == 'ONLINE' && !isPaid && status != OrderStatus.cancelled;
 
@@ -179,6 +187,8 @@ class Order {
     deliveryPhotoId: asIntOrNull(j['deliveryPhotoId']),
     rating: asIntOrNull(j['rating']),
     ratingRemarks: asStr(j['ratingRemarks']),
+    supportUntil: asUtcTime(j['supportUntil']),
+    complaintId: asIntOrNull(j['complaintId']),
     items: asList(j['items'], OrderLine.fromJson),
     timeline: asList(j['timeline'], OrderEvent.fromJson),
   );

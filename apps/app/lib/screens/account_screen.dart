@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'addresses_screen.dart';
 import 'orders_screen.dart';
+import 'support_screen.dart';
 
 /// Profile, addresses, language, theme, notifications and logout.
 class AccountScreen extends StatelessWidget {
@@ -27,6 +28,11 @@ class AccountScreen extends StatelessWidget {
             leading: const Icon(Icons.location_on_outlined),
             title: Text(context.tr('addr.title')),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressesScreen())),
+          ),
+          ListTile(
+            leading: const Icon(Icons.support_agent),
+            title: Text(context.tr('sup.title')),
+            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen())),
           ),
           ListTile(
             leading: const Icon(Icons.notifications_outlined),
@@ -68,7 +74,7 @@ class AccountScreen extends StatelessWidget {
   }
 }
 
-/// Notifications; order notifications open the order.
+/// Notifications; they open the order or the complaint.
 class CustomerNotifications extends StatelessWidget {
   const CustomerNotifications({super.key});
 
@@ -77,6 +83,8 @@ class CustomerNotifications extends StatelessWidget {
     onOpen: (context, n) {
       if (n.refType == 'ORDER' && n.refId != null) {
         Navigator.push(context, MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: n.refId!)));
+      } else if (n.refType == 'COMPLAINT') {
+        Navigator.push(context, MaterialPageRoute(builder: (_) => const SupportScreen()));
       }
     },
   );

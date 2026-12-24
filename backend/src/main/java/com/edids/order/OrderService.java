@@ -1,5 +1,6 @@
 package com.edids.order;
 
+import com.edids.complaint.ComplaintService;
 import com.edids.common.ApiException;
 import com.edids.common.SettingsService;
 import com.edids.inventory.InventoryService;
@@ -431,17 +432,19 @@ public class OrderService {
                  String shopName, String shopMobile, String status, String paymentMethod, String paymentStatus, BigDecimal itemsTotal,
                  BigDecimal deliveryCharge, BigDecimal grandTotal, String deliveryCode, String cancelReason,
                  java.time.LocalDateTime confirmedAt, java.time.LocalDateTime deliveredAt, Long deliveryPhotoId,
-                 Integer rating, String ratingRemarks) {}
+                 Integer rating, String ratingRemarks, java.time.LocalDateTime supportUntil, Long complaintId) {}
         H h = db.sql("""
                 SELECT o.id, o.order_no, o.customer_id, u.full_name AS customer_name, u.mobile AS customer_mobile,
                        o.delivery_address_snapshot AS snapshot, o.retailer_id, r.shop_name, r.contact_mobile AS shop_mobile, o.status,
                        o.payment_method, o.payment_status, o.items_total, o.delivery_charge, o.grand_total, o.delivery_code, o.cancel_reason,
                        o.confirmed_at, o.delivered_at,
                        (SELECT p.id FROM photos p WHERE p.order_id = o.id AND p.kind = 'DELIVERY') AS delivery_photo_id,
-                       f.rating, f.remarks AS rating_remarks
+                       f.rating, f.remarks AS rating_remarks,
+                       o.delivered_at + INTERVAL :hours HOUR AS support_until, c.id AS complaint_id
                 FROM orders o JOIN users u ON u.id = o.customer_id JOIN retailers r ON r.id = o.retailer_id
-                LEFT JOIN customer_feedback f ON f.order_id = o.id WHERE o.id = ?""")
-                .param(id).query(H.class).optional().orElseThrow(() -> ApiException.notFound("Order"));
+                LEFT JOIN customer_feedback f ON f.order_id = o.id LEFT JOIN complaints c ON c.order_id = o.id WHERE o.id = :id""")
+                .param("hours", ComplaintService.HOURS)
+                .param("id", id).query(H.class).optional().orElseThrow(() -> ApiException.notFound("Order"));
         List<OrderDtos.Line> lines = db.sql("""
                 SELECT product_id, product_name_snapshot AS product_name, unit_count, egg_qty, unit_price, line_total
                 FROM order_items WHERE order_id = ? ORDER BY id""").param(id).query(OrderDtos.Line.class).list();
@@ -451,7 +454,7 @@ public class OrderService {
         return new OrderDtos.Order(h.id(), h.orderNo(), h.customerId(), h.customerName(), h.customerMobile(), formatAddress(h.snapshot()),
                 h.retailerId(), h.shopName(), h.shopMobile(), h.status(), h.paymentMethod(), h.paymentStatus(), h.itemsTotal(),
                 h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(), h.deliveredAt(), h.deliveryPhotoId(),
-                h.rating(), h.ratingRemarks(), lines, tl);
+                h.rating(), h.ratingRemarks(), h.supportUntil(), h.complaintId(), lines, tl);
     }
 
     public OrderDtos.Order getForCustomer(long id, long customerId) {

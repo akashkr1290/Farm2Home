@@ -5,6 +5,7 @@ import '../owner/batch_requests_screen.dart';
 import '../owner/orders_screen.dart';
 import '../retailer/batch_requests_screen.dart';
 import '../retailer/orders_screen.dart';
+import 'complaints_screen.dart';
 
 /// Notifications of the shop and the farm; a tap opens what the message is about.
 class BusinessNotifications extends StatelessWidget {
@@ -13,6 +14,7 @@ class BusinessNotifications extends StatelessWidget {
   static Widget? _screen(AppNotification n, {required bool shop}) => switch (n.refType) {
     'ORDER' => shop ? RetailerOrderDetail(orderId: n.refId!) : OwnerOrderDetail(orderId: n.refId!),
     'BATCH_REQUEST' => shop ? const ShopBatchRequestsScreen() : OwnerBatchRequestDetail(requestId: n.refId!),
+    'COMPLAINT' => ComplaintDetailScreen(n.refId!),
     _ => null,
   };
 

@@ -217,8 +217,8 @@ class StatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final color = switch (status) {
-      OrderStatus.delivered || 'PAID' || 'RECEIVED' || 'ACTIVE' => SoftColors.good,
-      OrderStatus.cancelled || OrderStatus.failed || 'FAILED' || 'INACTIVE' || 'EXPIRED' => cs.error,
+      OrderStatus.delivered || 'PAID' || 'RECEIVED' || 'ACTIVE' || 'SOLVED' => SoftColors.good,
+      OrderStatus.cancelled || OrderStatus.failed || 'FAILED' || 'INACTIVE' || 'EXPIRED' || 'REJECTED' => cs.error,
       OrderStatus.out || 'DISPATCHED' || 'IN_TRANSIT' => SoftColors.info,
       _ => SoftColors.warn,
     };
