@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../customer_state.dart';
 import '../location/location_field.dart';
 import 'account_screen.dart';
+import 'active_orders.dart';
 import 'addresses_screen.dart';
 import 'checkout_screen.dart';
 
@@ -17,11 +18,13 @@ class ShopScreen extends StatefulWidget {
 
 class ShopScreenState extends State<ShopScreen> {
   final _view = GlobalKey<AsyncViewState<Availability>>();
+  final _orders = GlobalKey<ActiveOrdersState>();
   int? _loadedFor;
 
-  /// Latest stock.
+  /// Latest stock and order status.
   void reload() {
     _view.currentState?.reload();
+    _orders.currentState?.reload();
   }
 
   @override
@@ -69,6 +72,7 @@ class ShopScreenState extends State<ShopScreen> {
               builder: (context, av) => Column(
                 children: [
                   _AddressBar(a),
+                  ActiveOrders(key: _orders),
                   Expanded(child: av.serviceable ? _Products(av) : _NotServiceable(av)),
                 ],
               ),
