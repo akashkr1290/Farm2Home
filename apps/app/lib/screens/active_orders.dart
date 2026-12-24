@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 
 import 'orders_screen.dart';
 
-/// Status of the customer's open orders on the first screen; takes no space when there are none.
+/// Slim strip with the status of the newest open order; takes no space when there is none.
 class ActiveOrders extends StatefulWidget {
-  const ActiveOrders({super.key});
+  const ActiveOrders({super.key, required this.onShowAll});
+
+  /// Opens the list when more than one order is open.
+  final VoidCallback onShowAll;
 
   @override
   State<ActiveOrders> createState() => ActiveOrdersState();
@@ -49,70 +52,74 @@ class ActiveOrdersState extends State<ActiveOrders> {
   }
 
   @override
-  Widget build(BuildContext context) =>
-      Column(children: [for (final o in _open.take(2)) _ActiveOrder(o, onTap: () => _openOrder(o))]);
+  Widget build(BuildContext context) => AnimatedSize(
+    duration: const Duration(milliseconds: 250),
+    curve: Curves.easeOut,
+    alignment: Alignment.bottomCenter,
+    child: _open.isEmpty
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            child: _Strip(
+              _open.first,
+              more: _open.length - 1,
+              onTap: _open.length > 1 ? widget.onShowAll : () => _openOrder(_open.first),
+            ),
+          ),
+  );
 }
 
-class _ActiveOrder extends StatelessWidget {
-  const _ActiveOrder(this.o, {required this.onTap});
+class _Strip extends StatelessWidget {
+  const _Strip(this.o, {required this.more, required this.onTap});
   final OrderSummary o;
+  final int more;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final step = OrderStatus.flow.indexOf(o.status);
-    return Card(
+    return Glass(
+      radius: 18,
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-          child: Row(
-            children: [
-              Icon(Icons.delivery_dining, size: 30, color: SoftColors.goldDark),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            o.summary ?? o.orderNo,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        StatusChip(o.status),
-                      ],
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              height: 44,
+              child: Row(
+                children: [
+                  const SizedBox(width: 14),
+                  Icon(Icons.delivery_dining, size: 22, color: SoftColors.goldDark),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      o.summary ?? o.orderNo,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
                     ),
-                    if (step >= 0) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          for (var i = 0; i < OrderStatus.flow.length; i++)
-                            Expanded(
-                              child: Container(
-                                height: 5,
-                                margin: const EdgeInsets.only(right: 4),
-                                decoration: BoxDecoration(
-                                  color: i <= step ? SoftColors.gold : SoftColors.line,
-                                  borderRadius: BorderRadius.circular(3),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  StatusChip(o.status),
+                  if (more > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Text('+$more', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  const Icon(Icons.chevron_right, size: 20),
+                  const SizedBox(width: 8),
+                ],
               ),
-              const Icon(Icons.chevron_right),
-            ],
-          ),
+            ),
+            if (step >= 0)
+              LinearProgressIndicator(
+                value: (step + 1) / OrderStatus.flow.length,
+                minHeight: 3,
+                color: SoftColors.gold,
+                backgroundColor: SoftColors.line,
+              ),
+          ],
         ),
       ),
     );

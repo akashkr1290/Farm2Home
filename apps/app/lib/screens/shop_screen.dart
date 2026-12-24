@@ -10,7 +10,8 @@ import 'checkout_screen.dart';
 
 /// Eggs available from the nearest eligible shop for the chosen address (FR-023..FR-025).
 class ShopScreen extends StatefulWidget {
-  const ShopScreen({super.key});
+  const ShopScreen({super.key, required this.onShowOrders});
+  final VoidCallback onShowOrders;
 
   @override
   State<ShopScreen> createState() => ShopScreenState();
@@ -62,22 +63,43 @@ class ShopScreenState extends State<ShopScreen> {
           ),
         ],
       ),
-      body: a == null
-          ? _NoAddress(
-              onAdd: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressFormScreen())),
-            )
-          : AsyncView<Availability>(
-              key: _view,
-              load: _load,
-              builder: (context, av) => Column(
-                children: [
-                  _AddressBar(a),
-                  ActiveOrders(key: _orders),
-                  Expanded(child: av.serviceable ? _Products(av) : _NotServiceable(av)),
-                ],
-              ),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: a == null
+                ? _NoAddress(
+                    onAdd: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressFormScreen())),
+                  )
+                : AsyncView<Availability>(
+                    key: _view,
+                    load: _load,
+                    builder: (context, av) => Column(
+                      children: [
+                        _AddressBar(a),
+                        Expanded(child: av.serviceable ? _Products(av) : _NotServiceable(av)),
+                      ],
+                    ),
+                  ),
+          ),
+          // the menu, the order status and the cart float above the eggs; the cart moves up when there is a status
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: MediaQuery.paddingOf(context).bottom,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (a != null && a.serviceable)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 16),
+                    child: _CartButton(onOrdered: reload),
+                  ),
+                ActiveOrders(key: _orders, onShowAll: widget.onShowOrders),
+              ],
             ),
-      floatingActionButton: a == null || !a.serviceable ? null : _CartButton(onOrdered: reload),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -173,7 +195,7 @@ class _Products extends StatelessWidget {
   Widget build(BuildContext context) {
     final items = [...av.products]..sort((a, b) => (b.inStock ? 1 : 0) - (a.inStock ? 1 : 0));
     return ListView(
-      padding: const EdgeInsets.only(bottom: 96),
+      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 140),
       children: [
         ShopHeader(av),
         SectionTitle(context.tr('home.eggs')),
@@ -243,9 +265,9 @@ class ProductTile extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            Material(
-              color: SoftColors.raised,
-              shape: const SoftBorder(radius: 16, depth: 3),
+            Glass(
+              radius: 16,
+              blur: false,
               child: SizedBox.square(
                 dimension: 56,
                 child: Column(
@@ -345,13 +367,19 @@ class _CartButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8),
       backgroundColor: const Color(0xFFC62828),
       textColor: Colors.white,
-      child: FloatingActionButton(
-        tooltip: context.tr('cart.view', {'n': n}),
-        backgroundColor: SoftColors.goldFill,
-        foregroundColor: Colors.white,
-        shape: const CircleBorder(),
-        onPressed: () => n == 0 ? showSnack(context, context.tr('cart.empty')) : _open(context),
-        child: const Icon(Icons.shopping_cart_outlined, size: 28),
+      child: Glass(
+        radius: 29,
+        color: SoftColors.goldFill,
+        child: Tooltip(
+          message: context.tr('cart.view', {'n': n}),
+          child: InkWell(
+            onTap: () => n == 0 ? showSnack(context, context.tr('cart.empty')) : _open(context),
+            child: const SizedBox.square(
+              dimension: 58,
+              child: Icon(Icons.shopping_cart_outlined, size: 27, color: Colors.white),
+            ),
+          ),
+        ),
       ),
     );
   }

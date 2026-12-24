@@ -24,20 +24,28 @@ class _HomeShellState extends State<HomeShell> {
     CustomerScope.read(context).loadAddresses().catchError((_) {});
   }
 
+  void _show(int tab) {
+    if (tab == 0) _shop.currentState?.reload();
+    if (tab == 1) _orders.currentState?.reload();
+    setState(() => _tab = tab);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final pages = [ShopScreen(key: _shop), OrdersScreen(key: _orders), const AccountScreen()];
+    final pages = [
+      ShopScreen(key: _shop, onShowOrders: () => _show(1)),
+      OrdersScreen(key: _orders),
+      const AccountScreen(),
+    ];
     return Scaffold(
+      extendBody: true,
       body: SafeArea(
+        bottom: false,
         child: IndexedStack(index: _tab, children: pages),
       ),
       bottomNavigationBar: SoftNavBar(
         index: _tab,
-        onTap: (i) {
-          if (i == 0) _shop.currentState?.reload();
-          if (i == 1) _orders.currentState?.reload();
-          setState(() => _tab = i);
-        },
+        onTap: _show,
         items: [
           (Icons.egg_outlined, context.tr('tab.shop')),
           (Icons.receipt_long_outlined, context.tr('tab.orders')),
