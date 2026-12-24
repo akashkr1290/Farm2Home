@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 import java.util.List;
 
-/** Customers rate a delivered order once. The owner reads the ratings; a low one alerts the owner. */
+/** Customers rate a delivered order once. The owner is told about each rating. */
 @Service
 public class FeedbackService {
     private static final int LOW = 2;
@@ -42,8 +42,8 @@ public class FeedbackService {
         } catch (DuplicateKeyException e) {
             throw ApiException.conflict("ALREADY_RATED", "You have already rated this order");
         }
-        if (r.rating() <= LOW)
-            notify.toOwners("LOW_RATING", "Low rating: " + r.rating() + " of 5", o.orderNo() + (remarks == null ? "" : ": " + remarks), "ORDER", orderId);
+        boolean low = r.rating() <= LOW;
+        notify.toOwners(low ? "LOW_RATING" : "RATING", (low ? "Low rating: " : "Rating: ") + r.rating() + " of 5", o.orderNo() + (remarks == null ? "" : ": " + remarks), "ORDER", orderId);
     }
 
     public Summary summary(Long retailerId, boolean lowOnly, int limit, int offset) {

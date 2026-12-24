@@ -41,7 +41,6 @@ const Map<String, String> en = {
   'total': 'Total',
   'details': 'Details',
   'notifications': 'Notifications',
-  'notifications.markAll': 'Mark all read',
   'profile': 'Profile',
   'call': 'Call',
   // login
@@ -105,6 +104,16 @@ const Map<String, String> en = {
   'size.PACK_6': 'Pack of 6',
   'size.PACK_12': 'Pack of 12',
   'size.TRAY_30': 'Tray of 30',
+  'notifications.markRead': 'Mark read',
+  'notifications.none': 'No notifications yet',
+  'notifications.unread': 'Unread',
+  'ngroup.ORDERS': 'Orders',
+  'ngroup.PROBLEMS': 'Problems',
+  'ngroup.STOCK': 'Stock',
+  'ngroup.PAYMENTS': 'Payments',
+  'ngroup.RATINGS': 'Ratings',
+  'day.today': 'Today',
+  'day.yesterday': 'Yesterday',
 };
 
 const Map<String, String> hi = {
@@ -147,7 +156,6 @@ const Map<String, String> hi = {
   'total': 'कुल',
   'details': 'विवरण',
   'notifications': 'सूचनाएँ',
-  'notifications.markAll': 'सब पढ़ा हुआ करें',
   'profile': 'प्रोफ़ाइल',
   'call': 'कॉल करें',
   'login.title': 'लॉगिन',
@@ -209,4 +217,14 @@ const Map<String, String> hi = {
   'size.PACK_6': '6 का पैक',
   'size.PACK_12': '12 का पैक',
   'size.TRAY_30': '30 की ट्रे',
+  'notifications.markRead': 'पढ़ा हुआ करें',
+  'notifications.none': 'अभी कोई सूचना नहीं है',
+  'notifications.unread': 'नहीं पढ़ा',
+  'ngroup.ORDERS': 'ऑर्डर',
+  'ngroup.PROBLEMS': 'समस्याएँ',
+  'ngroup.STOCK': 'स्टॉक',
+  'ngroup.PAYMENTS': 'पेमेंट',
+  'ngroup.RATINGS': 'रेटिंग',
+  'day.today': 'आज',
+  'day.yesterday': 'कल',
 };

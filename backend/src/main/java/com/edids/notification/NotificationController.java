@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Size;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /** Notification list and device registration for every logged-in role. */
@@ -27,16 +28,21 @@ public class NotificationController {
         return ResponseEntity.noContent().build();
     }
 
+    /** Newest first; with a group only those of one kind, e.g. STOCK. */
     @GetMapping("/notifications")
-    public Map<String, Object> list(@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+    public Map<String, Object> list(@RequestParam(required = false) NotificationService.Group group, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
         long uid = AuthUser.current().id();
         int l = Page.limit(size);
-        return Map.of("items", svc.list(uid, l, Page.offset(page, l)), "unread", svc.unread(uid));
+        return Map.of("items", svc.list(uid, group, l, Page.offset(page, l)), "unread", svc.unread(uid));
     }
 
+    @GetMapping("/notifications/groups")
+    public List<NotificationService.GroupSummary> groups() { return svc.groups(AuthUser.current().id()); }
+
+    /** One notification, all of a group, or all. */
     @PostMapping("/notifications/read")
-    public ResponseEntity<Void> read(@RequestParam(required = false) Long id) {
-        svc.markRead(AuthUser.current().id(), id);
+    public ResponseEntity<Void> read(@RequestParam(required = false) Long id, @RequestParam(required = false) NotificationService.Group group) {
+        svc.markRead(AuthUser.current().id(), id, group);
         return ResponseEntity.noContent().build();
     }
 }

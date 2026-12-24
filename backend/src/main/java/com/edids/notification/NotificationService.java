@@ -6,6 +6,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -51,20 +53,42 @@ public class NotificationService {
                 .params(type, refType, refId, hours).query(Integer.class).single() > 0;
     }
 
-    public List<Map<String, Object>> list(long userId, int limit, int offset) {
+    public enum Group { ORDERS, PROBLEMS, STOCK, PAYMENTS, RATINGS }
+
+    /** How many are unread in a group, and its newest message. */
+    public record GroupSummary(Group group, int unread, String title, LocalDateTime createdAt) {}
+
+    /** The group follows from the type, so older notifications have one too. Everything else is about an order. */
+    private static final String GROUP_SQL = """
+            CASE WHEN type LIKE 'COMPLAINT%' THEN 'PROBLEMS' WHEN type IN ('RATING', 'LOW_RATING') THEN 'RATINGS'
+                 WHEN type LIKE 'PAYMENT%' OR type LIKE 'REFUND%' THEN 'PAYMENTS'
+                 WHEN type LIKE 'BATCH%' OR type LIKE 'DISPATCH%' OR type IN ('LOW_STOCK', 'NEAR_EXPIRY', 'RESERVED_STOCK_EXPIRED') THEN 'STOCK'
+                 ELSE 'ORDERS' END""";
+
+    public List<GroupSummary> groups(long userId) {
+        return db.sql("""
+                SELECT grp AS `group`, unread, title, created_at FROM (
+                    SELECT grp, title, created_at, SUM(is_read = FALSE) OVER (PARTITION BY grp) AS unread,
+                           ROW_NUMBER() OVER (PARTITION BY grp ORDER BY id DESC) AS nr
+                    FROM (SELECT id, title, created_at, is_read, %s AS grp FROM notifications WHERE user_id = ?) n
+                ) x WHERE nr = 1""".formatted(GROUP_SQL)).param(userId).query(GroupSummary.class).list().stream()
+                .sorted(Comparator.comparing(GroupSummary::group)).toList();
+    }
+
+    public List<Map<String, Object>> list(long userId, Group group, int limit, int offset) {
         return db.sql("""
                 SELECT id, type, title, body, ref_type AS refType, ref_id AS refId, is_read AS isRead, created_at AS createdAt
-                FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?""")
-                .params(userId, limit, offset).query().listOfRows();
+                FROM notifications WHERE user_id = :u AND (:g IS NULL OR %s = :g) ORDER BY id DESC LIMIT :l OFFSET :o""".formatted(GROUP_SQL))
+                .param("u", userId).param("g", group == null ? null : group.name()).param("l", limit).param("o", offset).query().listOfRows();
     }
 
     public int unread(long userId) {
         return db.sql("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND is_read = FALSE").param(userId).query(Integer.class).single();
     }
 
-    public void markRead(long userId, Long id) {
-        if (id == null) db.sql("UPDATE notifications SET is_read = TRUE WHERE user_id = ?").param(userId).update();
-        else db.sql("UPDATE notifications SET is_read = TRUE WHERE user_id = ? AND id = ?").params(userId, id).update();
+    public void markRead(long userId, Long id, Group group) {
+        db.sql("UPDATE notifications SET is_read = TRUE WHERE user_id = :u AND (:id IS NULL OR id = :id) AND (:g IS NULL OR %s = :g)".formatted(GROUP_SQL))
+                .param("u", userId).param("id", id).param("g", group == null ? null : group.name()).update();
     }
 
     public void registerDevice(long userId, String token, String platform) {
