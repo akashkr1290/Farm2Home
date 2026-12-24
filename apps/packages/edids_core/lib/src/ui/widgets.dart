@@ -234,6 +234,36 @@ class StatusChip extends StatelessWidget {
   }
 }
 
+/// Rating as stars; with [onChanged] the customer can tap one.
+class Stars extends StatelessWidget {
+  const Stars(this.value, {super.key, this.size = 20, this.onChanged});
+  final int value;
+  final double size;
+  final ValueChanged<int>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$value / 5',
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 1; i <= 5; i++)
+          if (onChanged == null)
+            _star(i)
+          else
+            IconButton(
+              tooltip: '$i / 5',
+              padding: const EdgeInsets.all(4),
+              icon: _star(i),
+              onPressed: () => onChanged!(i),
+            ),
+      ],
+    ),
+  );
+
+  Widget _star(int i) => Icon(Icons.star_rounded, size: size, color: i <= value ? SoftColors.gold : SoftColors.line);
+}
+
 /// Hindi / English switch for app bars and settings.
 class LanguageButton extends StatelessWidget {
   const LanguageButton({super.key});

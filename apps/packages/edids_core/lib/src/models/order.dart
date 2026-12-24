@@ -86,6 +86,8 @@ class Order {
     this.confirmedAt,
     this.deliveredAt,
     this.deliveryPhotoId,
+    this.rating,
+    this.ratingRemarks,
     this.items = const [],
     this.timeline = const [],
   });
@@ -115,6 +117,10 @@ class Order {
 
   /// The shop's photo at the customer's door; gone after a month.
   final int? deliveryPhotoId;
+
+  /// 1 to 5 stars from the customer; null until they rate. Never sent to the shop.
+  final int? rating;
+  final String? ratingRemarks;
   final List<OrderLine> items;
   final List<OrderEvent> timeline;
 
@@ -171,6 +177,8 @@ class Order {
     confirmedAt: asUtcTime(j['confirmedAt']),
     deliveredAt: asUtcTime(j['deliveredAt']),
     deliveryPhotoId: asIntOrNull(j['deliveryPhotoId']),
+    rating: asIntOrNull(j['rating']),
+    ratingRemarks: asStr(j['ratingRemarks']),
     items: asList(j['items'], OrderLine.fromJson),
     timeline: asList(j['timeline'], OrderEvent.fromJson),
   );

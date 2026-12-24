@@ -122,6 +122,17 @@ const Map<String, String> customerEn = {
   'auth.setPassword': 'Set a new password',
   'auth.resetSent': 'If {login} has an account, a code is on its way to its email. Check the spam folder too.',
   'auth.resetDone': 'Password changed. Please sign in.',
+  'rate.title': 'How was your order?',
+  'rate.yours': 'Your rating',
+  'rate.1': 'Very bad',
+  'rate.2': 'Bad',
+  'rate.3': 'OK',
+  'rate.4': 'Good',
+  'rate.5': 'Very good',
+  'rate.remarks': 'Remarks (optional)',
+  'rate.send': 'Send rating',
+  'rate.once': 'You can rate only once',
+  'rate.thanks': 'Thank you for your rating',
 };
 
 const Map<String, String> customerHi = {
@@ -246,4 +257,15 @@ const Map<String, String> customerHi = {
   'auth.setPassword': 'नया पासवर्ड बनाएँ',
   'auth.resetSent': 'अगर {login} का खाता है, तो उसके ईमेल पर कोड भेजा गया है। स्पैम फ़ोल्डर भी देखें।',
   'auth.resetDone': 'पासवर्ड बदल गया। अब साइन इन करें।',
+  'rate.title': 'आपका ऑर्डर कैसा रहा?',
+  'rate.yours': 'आपकी रेटिंग',
+  'rate.1': 'बहुत ख़राब',
+  'rate.2': 'ख़राब',
+  'rate.3': 'ठीक-ठाक',
+  'rate.4': 'अच्छा',
+  'rate.5': 'बहुत अच्छा',
+  'rate.remarks': 'कुछ कहना है? (ज़रूरी नहीं)',
+  'rate.send': 'रेटिंग भेजें',
+  'rate.once': 'रेटिंग एक ही बार दे सकते हैं',
+  'rate.thanks': 'रेटिंग के लिए धन्यवाद',
 };

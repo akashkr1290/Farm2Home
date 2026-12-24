@@ -331,6 +331,11 @@ const Map<String, String> businessEn = {
   'fin.noOtp': 'Customer\'s phone is off? The owner can close the order.',
   'ord.complete': 'Close without OTP',
   'ord.completeWhy': 'Why without OTP?',
+  'fb.title': 'Customer ratings',
+  'fb.count': '{n} ratings',
+  'fb.low': '1–2 stars ({n})',
+  'fb.none': 'No ratings here yet',
+  'ord.rating': 'Rating',
 };
 
 const Map<String, String> businessHi = {
@@ -665,4 +670,9 @@ const Map<String, String> businessHi = {
   'fin.noOtp': 'ग्राहक का फ़ोन बंद है? मालिक ऑर्डर बंद कर सकते हैं।',
   'ord.complete': 'बिना OTP बंद करें',
   'ord.completeWhy': 'बिना OTP क्यों?',
+  'fb.title': 'ग्राहकों की रेटिंग',
+  'fb.count': '{n} रेटिंग',
+  'fb.low': '1–2 स्टार ({n})',
+  'fb.none': 'अभी कोई रेटिंग नहीं',
+  'ord.rating': 'रेटिंग',
 };

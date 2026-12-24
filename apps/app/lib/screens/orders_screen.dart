@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../payment.dart';
 import '../photo.dart';
+import 'rating_card.dart';
 
 /// My orders, newest first (FR-033).
 class OrdersScreen extends StatefulWidget {
@@ -104,6 +105,11 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
     }
   }
 
+  void _rated(Order o) {
+    showSnack(context, context.tr('rate.thanks'));
+    _view.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(context.tr('orders.detail'))),
@@ -126,6 +132,7 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 onPressed: () => _cancel(o),
               ),
             ),
+          if (o.status == OrderStatus.delivered) RatingCard(o, onRated: _rated),
           _Bill(o),
           if (o.deliveryPhotoId != null)
             Card(

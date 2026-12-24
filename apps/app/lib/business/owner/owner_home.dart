@@ -8,6 +8,7 @@ import 'admin_tools.dart';
 import 'batch_requests_screen.dart';
 import 'dashboard_screen.dart';
 import 'dispatch_screen.dart';
+import 'feedback_screen.dart';
 import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'retailers_screen.dart';
@@ -66,6 +67,7 @@ final List<MenuEntry> ownerMenu = [
   MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
   MenuEntry(Icons.payments_outlined, 'payments.title', (_) => const PaymentsScreen(), ownerOnly: true),
   MenuEntry(Icons.bar_chart, 'rep.title', (_) => const OwnerReportsScreen(), ownerOnly: true),
+  MenuEntry(Icons.star_outline, 'fb.title', (_) => const FeedbackScreen(), ownerOnly: true),
   MenuEntry(Icons.people_outline, 'cust.title', (_) => const CustomersScreen(), ownerOnly: true),
   MenuEntry(Icons.settings_outlined, 'set.title', (_) => const SettingsScreen(), ownerOnly: true),
   MenuEntry(Icons.manage_accounts_outlined, 'admin.accounts', (_) => const AccountsScreen(), adminOnly: true),
