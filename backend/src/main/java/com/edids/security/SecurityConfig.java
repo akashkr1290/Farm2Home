@@ -34,7 +34,7 @@ public class SecurityConfig {
                         "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
                 .requestMatchers("/actuator/prometheus").permitAll() // only reachable on the internal network (nginx blocks it)
-                .requestMatchers("/api/v1/admin/accounts/**", "/api/v1/admin/system", "/api/v1/admin/audit-logs").hasRole("ADMIN")
+                .requestMatchers("/api/v1/admin/accounts/**", "/api/v1/admin/system", "/api/v1/admin/validity/**", "/api/v1/admin/audit-logs").hasRole("ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasAnyRole("OWNER", "FARM_STAFF")
                 .requestMatchers("/api/v1/retailer/**").hasRole("RETAILER")
                 .requestMatchers("/api/v1/customer/**").hasRole("CUSTOMER")

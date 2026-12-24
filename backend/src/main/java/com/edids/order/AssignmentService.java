@@ -1,6 +1,7 @@
 package com.edids.order;
 
 import com.edids.common.Geo;
+import com.edids.validity.AppValidity;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +15,11 @@ import java.util.List;
 @Service
 public class AssignmentService {
     private final JdbcClient db;
+    private final AppValidity validity;
     private final ZoneId zone;
 
-    public AssignmentService(JdbcClient db, @org.springframework.beans.factory.annotation.Value("${edids.business-zone:Asia/Kolkata}") String zone) {
-        this.db = db;
+    public AssignmentService(JdbcClient db, AppValidity validity, @org.springframework.beans.factory.annotation.Value("${edids.business-zone:Asia/Kolkata}") String zone) {
+        this.db = db; this.validity = validity;
         this.zone = ZoneId.of(zone);
     }
 
@@ -28,8 +30,9 @@ public class AssignmentService {
     record Row(long id, String shopName, String contactMobile, BigDecimal latitude, BigDecimal longitude,
                BigDecimal serviceRadiusKm, LocalTime openingTime, LocalTime closingTime, boolean autoAccept) {}
 
-    /** Active retailers whose delivery circle covers the point; open ones only when {@code openOnly}. */
+    /** Active retailers whose delivery circle covers the point; open ones only when {@code openOnly}. All are closed after the app plan ends. */
     public List<Candidate> eligible(double lat, double lng, boolean openOnly) {
+        if (openOnly && validity.ended()) return List.of();
         LocalTime now = LocalTime.now(zone);
         return db.sql("""
                 SELECT r.id, r.shop_name, r.contact_mobile, r.latitude, r.longitude, r.service_radius_km,

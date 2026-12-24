@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/business_notifications.dart';
+import '../common/plan_gate.dart';
 import 'admin_screens.dart';
 import 'dispatch_screen.dart';
 import 'products_screen.dart';
@@ -63,6 +64,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return ListView(
           padding: const EdgeInsets.only(bottom: 16),
           children: [
+            const PlanBanner(),
             GlowCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

@@ -1,6 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'business/common/plan_gate.dart';
 import 'business/owner/owner_home.dart';
 import 'business/retailer/retailer_home.dart';
 import 'business/strings.dart';
@@ -65,8 +66,8 @@ class AuthGate extends StatelessWidget {
         final s = sessions.current;
         if (s == null) return const LoginScreen();
         if (s.isCustomer) return const HomeShell();
-        if (s.isRetailer) return const RetailerHome();
-        return const OwnerHome();
+        if (s.isRetailer) return const PlanGate(child: RetailerHome());
+        return const PlanGate(child: OwnerHome());
       },
     );
   }
