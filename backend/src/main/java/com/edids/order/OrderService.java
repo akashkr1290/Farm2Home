@@ -1,5 +1,6 @@
 package com.edids.order;
 
+import com.edids.catalog.CatalogService;
 import com.edids.complaint.ComplaintService;
 import com.edids.common.ApiException;
 import com.edids.common.SettingsService;
@@ -41,18 +42,21 @@ public class OrderService {
     private final ObjectMapper json;
     private final PhotoService photos;
     private final DeliveryChargeService charges;
+    private final CatalogService catalog;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(JdbcClient db, InventoryService inv, AssignmentService assign, PaymentService payments,
-                        NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos, DeliveryChargeService charges) {
-        this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
+                        NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos,
+                        DeliveryChargeService charges, CatalogService catalog) {
+        this.catalog = catalog; this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
         this.notify = notify; this.settings = settings; this.json = json; this.photos = photos; this.charges = charges;
     }
 
     record Addr(long id, long userId, String addressLine1, String addressLine2, String landmark, String locality, String city,
                 String pincode, BigDecimal latitude, BigDecimal longitude, boolean isDeleted) {}
 
-    record Prod(long id, String name, int unitSize, BigDecimal currentPrice, String status) {}
+    /** One size of one variety. */
+    record Prod(long id, String name, String saleUnit, int unitSize, BigDecimal price) {}
 
     Addr address(long customerId, long addressId) {
         Addr a = db.sql("""
@@ -82,6 +86,7 @@ public class OrderService {
         }
         final long rid = pick.id();
         Map<Long, Integer> avail = inv.availableByProduct(rid);
+        var sizes = catalog.sizes(null);
         List<OrderDtos.ProductAvailability> products = db.sql("""
                 SELECT p.id, p.name, p.name_hi, p.sale_unit, p.unit_size, p.current_price, p.image_url,
                        (SELECT b.collection_date FROM retailer_inventory ri JOIN egg_batches b ON b.id = ri.batch_id
@@ -94,7 +99,8 @@ public class OrderService {
                 .query((rs, i) -> new OrderDtos.ProductAvailability(rs.getLong("id"), rs.getString("name"), rs.getString("name_hi"),
                         rs.getString("sale_unit"), rs.getInt("unit_size"), rs.getBigDecimal("current_price"), rs.getString("image_url"),
                         avail.getOrDefault(rs.getLong("id"), 0) / rs.getInt("unit_size"),
-                        rs.getObject("cdate", LocalDate.class), rs.getObject("bdate", LocalDate.class)))
+                        rs.getObject("cdate", LocalDate.class), rs.getObject("bdate", LocalDate.class),
+                        avail.getOrDefault(rs.getLong("id"), 0), sizes.getOrDefault(rs.getLong("id"), List.of())))
                 .list();
         return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), products, null);
     }
@@ -114,19 +120,15 @@ public class OrderService {
         Addr a = address(customerId, req.addressId());
         int maxUnits = settings.integer("max_units_per_item", 50);
 
-        Map<Long, Integer> units = new LinkedHashMap<>();
-        for (var i : req.items()) units.merge(i.productId(), i.unitCount(), Integer::sum);
-        Map<Long, Prod> prods = new HashMap<>();
-        Map<Long, Integer> eggs = new TreeMap<>();
+        Map<Prod, Integer> units = new LinkedHashMap<>();
+        for (var i : req.items()) units.merge(size(i.productId(), i.saleUnit()), i.unitCount(), Integer::sum);
+        Map<Long, Integer> eggs = new TreeMap<>(); // all sizes of a variety use the same eggs
         BigDecimal itemsTotal = BigDecimal.ZERO;
         for (var e : units.entrySet()) {
-            Prod p = db.sql("SELECT id, name, unit_size, current_price, status FROM products WHERE id = ?").param(e.getKey())
-                    .query(Prod.class).optional().orElseThrow(() -> ApiException.notFound("Product " + e.getKey()));
-            if (!"ACTIVE".equals(p.status())) throw ApiException.unprocessable("PRODUCT_INACTIVE", p.name() + " is not available");
+            Prod p = e.getKey();
             if (e.getValue() > maxUnits) throw ApiException.badRequest("Maximum " + maxUnits + " units of " + p.name() + " per order");
-            prods.put(p.id(), p);
-            eggs.put(p.id(), e.getValue() * p.unitSize());
-            itemsTotal = itemsTotal.add(p.currentPrice().multiply(BigDecimal.valueOf(e.getValue())));
+            eggs.merge(p.id(), e.getValue() * p.unitSize(), Integer::sum);
+            itemsTotal = itemsTotal.add(p.price().multiply(BigDecimal.valueOf(e.getValue())));
         }
         BigDecimal min = settings.money("min_order_value", "50");
         if (itemsTotal.compareTo(min) < 0) throw ApiException.unprocessable("BELOW_MINIMUM_ORDER", "Minimum order is ₹" + min);
@@ -148,10 +150,12 @@ public class OrderService {
         if (chosen == null) {
             Map<Long, Integer> best = inv.availableByProduct(candidates.getFirst().id());
             List<Map<String, Object>> details = new ArrayList<>();
-            for (var e : eggs.entrySet()) {
-                int availUnits = best.getOrDefault(e.getKey(), 0) / prods.get(e.getKey()).unitSize();
-                if (availUnits < units.get(e.getKey()))
-                    details.add(Map.of("productId", e.getKey(), "requested", units.get(e.getKey()), "available", availUnits));
+            for (var e : units.entrySet()) {
+                Prod p = e.getKey();
+                int free = best.getOrDefault(p.id(), 0);
+                if (free < eggs.get(p.id()))
+                    details.add(Map.of("productId", p.id(), "saleUnit", p.saleUnit(), "requested", e.getValue(),
+                            "available", free / p.unitSize(), "availableEggs", free));
             }
             throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_STOCK", "Not enough stock near you for this order", details);
         }
@@ -168,16 +172,16 @@ public class OrderService {
         String orderNo = "ORD-" + LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE) + "-" + String.format("%05d", orderId);
         db.sql("UPDATE orders SET order_no = ? WHERE id = ?").params(orderNo, orderId).update();
 
-        for (var e : eggs.entrySet()) {
-            Prod p = prods.get(e.getKey());
-            int u = units.get(p.id());
+        for (var e : units.entrySet()) {
+            Prod p = e.getKey();
+            int u = e.getValue(), eggQty = u * p.unitSize();
             var ik = new GeneratedKeyHolder();
             db.sql("""
-                    INSERT INTO order_items (order_id, product_id, product_name_snapshot, unit_count, egg_qty, unit_price, line_total)
-                    VALUES (?,?,?,?,?,?,?)""")
-                    .params(orderId, p.id(), p.name(), u, e.getValue(), p.currentPrice(), p.currentPrice().multiply(BigDecimal.valueOf(u)))
+                    INSERT INTO order_items (order_id, product_id, product_name_snapshot, sale_unit, unit_count, egg_qty, unit_price, line_total)
+                    VALUES (?,?,?,?,?,?,?,?)""")
+                    .params(orderId, p.id(), p.name(), p.saleUnit(), u, eggQty, p.price(), p.price().multiply(BigDecimal.valueOf(u)))
                     .update(ik);
-            List<Allocation> al = inv.reserve(chosen.id(), p.id(), e.getValue(), Ref.of("ORDER", orderId), customerId);
+            List<Allocation> al = inv.reserve(chosen.id(), p.id(), eggQty, Ref.of("ORDER", orderId), customerId);
             if (al == null) throw new IllegalStateException("Stock changed under lock"); // cannot happen: rows are locked
             saveAllocations(ik.getKey().longValue(), al);
         }
@@ -195,6 +199,16 @@ public class OrderService {
             setStatus(orderId, CONFIRMED, ACCEPTED, null, "SYSTEM", "Auto-accept");
         }
         return get(orderId);
+    }
+
+    /** The variety in the asked size, or in its main size when the app names none. */
+    private Prod size(long productId, String saleUnit) {
+        var p = catalog.get(productId);
+        if (!"ACTIVE".equals(p.status())) throw ApiException.unprocessable("PRODUCT_INACTIVE", p.name() + " is not available");
+        String unit = saleUnit == null ? p.saleUnit() : saleUnit;
+        return p.sizes().stream().filter(s -> s.saleUnit().equals(unit)).findFirst()
+                .map(s -> new Prod(p.id(), p.name(), s.saleUnit(), s.unitSize(), s.price()))
+                .orElseThrow(() -> ApiException.unprocessable("SIZE_NOT_SOLD", p.name() + " is not sold in this size now"));
     }
 
     // ------------------------------------------------------------------ retailer actions
@@ -379,7 +393,7 @@ public class OrderService {
         Map<Long, Integer> need = new TreeMap<>();
         record It(long id, long productId, int eggQty) {}
         List<It> items = db.sql("SELECT id, product_id, egg_qty FROM order_items WHERE order_id = ?").param(orderId).query(It.class).list();
-        items.forEach(i -> need.put(i.productId(), i.eggQty()));
+        items.forEach(i -> need.merge(i.productId(), i.eggQty(), Integer::sum));
         if (!inv.lockAndCheck(newRetailerId, need)) throw ApiException.conflict("INSUFFICIENT_STOCK", "Selected retailer does not have enough stock");
 
         inv.release(allocations(orderId), Ref.of("ORDER", orderId), userId);
@@ -407,7 +421,7 @@ public class OrderService {
         try { snap = json.readValue(o.snapshot(), Map.class); } catch (Exception e) { snap = Map.of(); }
         double lat = ((Number) snap.getOrDefault("latitude", 0)).doubleValue(), lng = ((Number) snap.getOrDefault("longitude", 0)).doubleValue();
         record It(long productId, int eggQty) {}
-        List<It> items = db.sql("SELECT product_id, egg_qty FROM order_items WHERE order_id = ?").param(orderId).query(It.class).list();
+        List<It> items = db.sql("SELECT product_id, SUM(egg_qty) AS egg_qty FROM order_items WHERE order_id = ? GROUP BY product_id").param(orderId).query(It.class).list();
         List<Map<String, Object>> out = new ArrayList<>();
         db.sql("SELECT id, shop_name, latitude, longitude FROM retailers WHERE status = 'ACTIVE' AND id <> ?").param(o.retailerId())
                 .query(rs -> {
@@ -449,7 +463,7 @@ public class OrderService {
                 .param("hours", ComplaintService.HOURS)
                 .param("id", id).query(H.class).optional().orElseThrow(() -> ApiException.notFound("Order"));
         List<OrderDtos.Line> lines = db.sql("""
-                SELECT product_id, product_name_snapshot AS product_name, unit_count, egg_qty, unit_price, line_total
+                SELECT product_id, product_name_snapshot AS product_name, sale_unit, unit_count, egg_qty, unit_price, line_total
                 FROM order_items WHERE order_id = ? ORDER BY id""").param(id).query(OrderDtos.Line.class).list();
         List<OrderDtos.Event> tl = db.sql("""
                 SELECT from_status, to_status, changed_by_role, reason, changed_at FROM order_status_history WHERE order_id = ? ORDER BY id""")
@@ -481,7 +495,8 @@ public class OrderService {
                 SELECT o.id, o.order_no AS orderNo, o.status, o.payment_method AS paymentMethod, o.payment_status AS paymentStatus,
                        o.grand_total AS grandTotal, o.retailer_id AS retailerId, r.shop_name AS shopName,
                        JSON_UNQUOTE(JSON_EXTRACT(o.delivery_address_snapshot, '$.pincode')) AS pincode,
-                       (SELECT GROUP_CONCAT(CONCAT(oi.unit_count, ' x ', oi.product_name_snapshot) SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS summary,
+                       (SELECT GROUP_CONCAT(CONCAT(oi.unit_count, ' x ', oi.product_name_snapshot, CASE oi.sale_unit WHEN 'PACK_6' THEN ' (pack of 6)'
+                               WHEN 'PACK_12' THEN ' (pack of 12)' WHEN 'TRAY_30' THEN ' (tray of 30)' ELSE '' END) ORDER BY oi.id SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS summary,
                        o.confirmed_at AS confirmedAt, o.delivered_at AS deliveredAt
                 FROM orders o JOIN retailers r ON r.id = o.retailer_id
                 WHERE (:c IS NULL OR o.customer_id = :c) AND (:r IS NULL OR o.retailer_id = :r) AND (:s IS NULL OR o.status = :s)

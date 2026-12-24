@@ -2,6 +2,7 @@ package com.edids.catalog;
 
 import com.edids.common.ApiException;
 import com.edids.common.Audit;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -9,9 +10,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 @Service
 public class CatalogService {
@@ -20,14 +22,24 @@ public class CatalogService {
 
     public CatalogService(JdbcClient db, Audit audit) { this.db = db; this.audit = audit; }
 
+    /** The main size (saleUnit, unitSize, currentPrice) is one of the sizes; shops ask the farm for eggs in it. */
     public record Product(long id, String name, String nameHi, String description, String saleUnit, int unitSize,
-                          BigDecimal currentPrice, String imageUrl, int lowStockThreshold, int nearExpiryDays, String status) {}
+                          BigDecimal currentPrice, String imageUrl, int lowStockThreshold, int nearExpiryDays, String status,
+                          List<ProductSize> sizes) {}
 
+    /** One way a variety is sold, for example a tray of 30 eggs, with its own price. */
+    public record ProductSize(String saleUnit, int unitSize, BigDecimal price) {}
+
+    public record SizeReq(@NotBlank @Pattern(regexp = UNITS) String saleUnit,
+                          @NotNull @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price) {}
+
+    /** {@code sizes} are all sizes on sale. Older apps send one {@code saleUnit} and {@code price} instead. */
     public record ProductReq(@NotBlank @Size(min = 2, max = 60) String name,
                              @Size(max = 60) String nameHi,
                              @Size(max = 500) String description,
-                             @NotBlank @Pattern(regexp = "PIECE|PACK_6|PACK_12|TRAY_30") String saleUnit,
-                             @NotNull @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price,
+                             @Pattern(regexp = UNITS) String saleUnit,
+                             @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price,
+                             @Size(max = 4) List<@Valid @NotNull SizeReq> sizes,
                              @Size(max = 300) String imageUrl,
                              @PositiveOrZero Integer lowStockThreshold,
                              @Min(0) @Max(60) Integer nearExpiryDays,
@@ -35,66 +47,142 @@ public class CatalogService {
 
     public record PriceReq(@NotNull @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price) {}
 
+    public static final String UNITS = "PIECE|PACK_6|PACK_12|TRAY_30";
     static final Map<String, Integer> UNIT_SIZE = Map.of("PIECE", 1, "PACK_6", 6, "PACK_12", 12, "TRAY_30", 30);
     static final String COLS = "id, name, name_hi, description, sale_unit, unit_size, current_price, image_url, low_stock_threshold, near_expiry_days, status";
 
     public List<Product> list(boolean activeOnly) {
+        Map<Long, List<ProductSize>> sizes = sizes(null);
         return db.sql("SELECT " + COLS + " FROM products " + (activeOnly ? "WHERE status = 'ACTIVE' " : "") + "ORDER BY name")
-                .query(Product.class).list();
+                .query((rs, i) -> product(rs, sizes)).list();
     }
 
     public Product get(long id) {
-        return db.sql("SELECT " + COLS + " FROM products WHERE id = ?").param(id).query(Product.class).optional()
+        Map<Long, List<ProductSize>> sizes = sizes(id);
+        return db.sql("SELECT " + COLS + " FROM products WHERE id = ?").param(id).query((rs, i) -> product(rs, sizes)).optional()
                 .orElseThrow(() -> ApiException.notFound("Product"));
+    }
+
+    private static Product product(ResultSet rs, Map<Long, List<ProductSize>> sizes) throws SQLException {
+        long id = rs.getLong("id");
+        return new Product(id, rs.getString("name"), rs.getString("name_hi"), rs.getString("description"), rs.getString("sale_unit"),
+                rs.getInt("unit_size"), rs.getBigDecimal("current_price"), rs.getString("image_url"), rs.getInt("low_stock_threshold"),
+                rs.getInt("near_expiry_days"), rs.getString("status"), sizes.getOrDefault(id, List.of()));
+    }
+
+    /** Sizes on sale by product, smallest first; of one product or, with null, of all. */
+    public Map<Long, List<ProductSize>> sizes(Long productId) {
+        Map<Long, List<ProductSize>> m = new HashMap<>();
+        db.sql("SELECT product_id, sale_unit, unit_size, price FROM product_sizes WHERE :p IS NULL OR product_id = :p ORDER BY unit_size")
+                .param("p", productId)
+                .query(rs -> { m.computeIfAbsent(rs.getLong(1), k -> new ArrayList<>())
+                        .add(new ProductSize(rs.getString(2), rs.getInt(3), rs.getBigDecimal(4))); });
+        return m;
     }
 
     @Transactional
     public Product create(ProductReq r, long userId) {
+        Map<String, BigDecimal> prices = prices(r, null);
+        String main = mainUnit(prices, null);
         var kh = new GeneratedKeyHolder();
         db.sql("""
                 INSERT INTO products (name, name_hi, description, sale_unit, unit_size, current_price, image_url,
                                       low_stock_threshold, near_expiry_days, status)
                 VALUES (?,?,?,?,?,?,?,?,?,?)""")
-                .params(r.name().trim(), r.nameHi(), r.description(), r.saleUnit(), UNIT_SIZE.get(r.saleUnit()), r.price(),
+                .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main),
                         r.imageUrl(), r.lowStockThreshold() == null ? 60 : r.lowStockThreshold(),
                         r.nearExpiryDays() == null ? 3 : r.nearExpiryDays(), r.status() == null ? "ACTIVE" : r.status())
                 .update(kh);
         long id = kh.getKey().longValue();
-        db.sql("INSERT INTO product_prices (product_id, price, effective_from, created_by) VALUES (?,?,?,?)")
-                .params(id, r.price(), LocalDateTime.now(), userId).update();
+        savePrices(id, List.of(), prices, userId);
         audit.log(userId, "PRODUCT_CREATE", "product", id, null, r);
         return get(id);
     }
 
     @Transactional
     public Product update(long id, ProductReq r, long userId) {
+        db.sql("SELECT id FROM products WHERE id = ? FOR UPDATE").param(id).query(Long.class).optional();
         Product old = get(id);
+        Map<String, BigDecimal> prices = prices(r, old);
+        String main = mainUnit(prices, r.sizes() == null ? r.saleUnit() : old.saleUnit());
         db.sql("""
-                UPDATE products SET name=?, name_hi=?, description=?, sale_unit=?, unit_size=?, image_url=?,
+                UPDATE products SET name=?, name_hi=?, description=?, sale_unit=?, unit_size=?, current_price=?, image_url=?,
                        low_stock_threshold=?, near_expiry_days=?, status=? WHERE id=?""")
-                .params(r.name().trim(), r.nameHi(), r.description(), r.saleUnit(), UNIT_SIZE.get(r.saleUnit()), r.imageUrl(),
+                .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main), r.imageUrl(),
                         r.lowStockThreshold() == null ? old.lowStockThreshold() : r.lowStockThreshold(),
                         r.nearExpiryDays() == null ? old.nearExpiryDays() : r.nearExpiryDays(),
                         r.status() == null ? old.status() : r.status(), id)
                 .update();
-        if (r.price().compareTo(old.currentPrice()) != 0) setPrice(id, r.price(), userId);
+        savePrices(id, old.sizes(), prices, userId);
         audit.log(userId, "PRODUCT_UPDATE", "product", id, old, r);
         return get(id);
     }
 
-    /** New price applies to orders confirmed from now on; confirmed orders keep their price (BR-15). */
+    /** New price of the main size; the other sizes keep theirs. */
     @Transactional
     public Product setPrice(long id, BigDecimal price, long userId) {
+        db.sql("SELECT id FROM products WHERE id = ? FOR UPDATE").param(id).query(Long.class).optional();
         Product old = get(id);
+        Map<String, BigDecimal> prices = byUnit(old.sizes());
+        prices.put(old.saleUnit(), price);
         db.sql("UPDATE products SET current_price = ? WHERE id = ?").params(price, id).update();
-        db.sql("INSERT INTO product_prices (product_id, price, effective_from, created_by) VALUES (?,?,?,?)")
-                .params(id, price, LocalDateTime.now(), userId).update();
-        audit.log(userId, "PRICE_CHANGE", "product", id, Map.of("price", old.currentPrice()), Map.of("price", price));
+        savePrices(id, old.sizes(), prices, userId);
         return get(id);
     }
 
     public List<Map<String, Object>> priceHistory(long id) {
-        return db.sql("SELECT price, effective_from AS effectiveFrom FROM product_prices WHERE product_id = ? ORDER BY effective_from DESC")
-                .param(id).query().listOfRows();
+        return db.sql("""
+                SELECT price, sale_unit AS saleUnit, effective_from AS effectiveFrom FROM product_prices
+                WHERE product_id = ? ORDER BY effective_from DESC, id DESC""").param(id).query().listOfRows();
+    }
+
+    /** Price of every size that will be on sale after this request. */
+    private static Map<String, BigDecimal> prices(ProductReq r, Product old) {
+        Map<String, BigDecimal> m = new LinkedHashMap<>();
+        if (r.sizes() != null) {
+            if (r.sizes().isEmpty()) throw ApiException.badRequest("Choose at least one size");
+            for (SizeReq s : r.sizes()) {
+                if (m.put(s.saleUnit(), s.price()) != null) throw ApiException.badRequest("Each size can be added only once");
+            }
+            return m;
+        }
+        if (r.saleUnit() == null || r.price() == null) throw ApiException.badRequest("Size and price are required");
+        if (old != null) { // an older app changes only the main size
+            m.putAll(byUnit(old.sizes()));
+            m.remove(old.saleUnit());
+        }
+        m.put(r.saleUnit(), r.price());
+        return m;
+    }
+
+    /** The wanted main size while it is on sale, else the largest one. */
+    private static String mainUnit(Map<String, BigDecimal> prices, String wanted) {
+        return prices.containsKey(wanted) ? wanted : Collections.max(prices.keySet(), Comparator.comparing(UNIT_SIZE::get));
+    }
+
+    private static Map<String, BigDecimal> byUnit(List<ProductSize> sizes) {
+        Map<String, BigDecimal> m = new LinkedHashMap<>();
+        for (ProductSize s : sizes) m.put(s.saleUnit(), s.price());
+        return m;
+    }
+
+    /** New prices apply to orders confirmed from now on; confirmed orders keep their price (BR-15). */
+    private void savePrices(long id, List<ProductSize> oldSizes, Map<String, BigDecimal> prices, long userId) {
+        Map<String, BigDecimal> old = byUnit(oldSizes);
+        for (String unit : old.keySet()) {
+            if (!prices.containsKey(unit)) db.sql("DELETE FROM product_sizes WHERE product_id = ? AND sale_unit = ?").params(id, unit).update();
+        }
+        LocalDateTime now = LocalDateTime.now();
+        prices.forEach((unit, price) -> {
+            BigDecimal before = old.get(unit);
+            if (before != null && before.compareTo(price) == 0) return;
+            db.sql("""
+                    INSERT INTO product_sizes (product_id, sale_unit, unit_size, price) VALUES (?,?,?,?)
+                    ON DUPLICATE KEY UPDATE price = VALUES(price)""").params(id, unit, UNIT_SIZE.get(unit), price).update();
+            db.sql("INSERT INTO product_prices (product_id, sale_unit, price, effective_from, created_by) VALUES (?,?,?,?,?)")
+                    .params(id, unit, price, now, userId).update();
+            if (before != null)
+                audit.log(userId, "PRICE_CHANGE", "product", id, Map.of("saleUnit", unit, "price", before), Map.of("saleUnit", unit, "price", price));
+        });
     }
 }

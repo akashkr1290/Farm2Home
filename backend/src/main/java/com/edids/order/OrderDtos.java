@@ -1,5 +1,6 @@
 package com.edids.order;
 
+import com.edids.catalog.CatalogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
@@ -12,12 +13,15 @@ import java.util.List;
 public final class OrderDtos {
     private OrderDtos() {}
 
-    public record ItemReq(@NotNull Long productId, @NotNull @Positive @Max(500) Integer unitCount) {}
+    /** Older apps send no {@code saleUnit}; they mean the main size of the variety. */
+    public record ItemReq(@NotNull Long productId,
+                          @Pattern(regexp = CatalogService.UNITS) String saleUnit,
+                          @NotNull @Positive @Max(500) Integer unitCount) {}
 
     /** {@code expectedDeliveryCharge} is what the customer saw; the order is refused if it has changed since. */
     public record PlaceReq(@NotNull Long addressId,
                            @NotBlank @Pattern(regexp = "COD|ONLINE") String paymentMethod,
-                           @NotEmpty @Size(max = 20) List<@Valid ItemReq> items,
+                           @NotEmpty @Size(max = 50) List<@Valid ItemReq> items,
                            BigDecimal expectedDeliveryCharge) {}
 
     public record StatusReq(@NotBlank @Pattern(regexp = "PREPARING|OUT_FOR_DELIVERY|DELIVERED|DELIVERY_FAILED") String status,
@@ -45,7 +49,7 @@ public final class OrderDtos {
 
     public record CodReq(@NotNull @DecimalMin("0.01") BigDecimal amount, @Pattern(regexp = "CASH|UPI_SHOP") String mode) {}
 
-    public record Line(long productId, String productName, int unitCount, int eggQty, BigDecimal unitPrice, BigDecimal lineTotal) {}
+    public record Line(long productId, String productName, String saleUnit, int unitCount, int eggQty, BigDecimal unitPrice, BigDecimal lineTotal) {}
 
     public record Event(String fromStatus, String toStatus, String changedByRole, String reason, LocalDateTime changedAt) {}
 
@@ -64,8 +68,10 @@ public final class OrderDtos {
         }
     }
 
+    /** Every size is served from the same {@code availableEggs}; the fields of the main size are for older apps. */
     public record ProductAvailability(long productId, String name, String nameHi, String saleUnit, int unitSize, BigDecimal price,
-                                      String imageUrl, int availableUnits, LocalDate collectionDate, LocalDate bestBeforeDate) {}
+                                      String imageUrl, int availableUnits, LocalDate collectionDate, LocalDate bestBeforeDate,
+                                      int availableEggs, List<CatalogService.ProductSize> sizes) {}
 
     public record Availability(boolean serviceable, Long retailerId, String shopName, Double distanceKm, String expectedDelivery,
                                BigDecimal minOrderValue, BigDecimal deliveryCharge, BigDecimal freeDeliveryAbove,

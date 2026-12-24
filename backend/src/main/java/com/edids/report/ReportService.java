@@ -52,11 +52,11 @@ public class ReportService {
     public List<Map<String, Object>> report(String type, LocalDate from, LocalDate to, Long retailerId) {
         String sql = switch (type) {
             case "sales" -> """
-                    SELECT DATE(o.delivered_at) AS day, r.shop_name AS shop, oi.product_name_snapshot AS product,
+                    SELECT DATE(o.delivered_at) AS day, r.shop_name AS shop, oi.product_name_snapshot AS product, oi.sale_unit AS size,
                            SUM(oi.unit_count) AS units, SUM(oi.egg_qty) AS eggs, SUM(oi.line_total) AS revenue
                     FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN retailers r ON r.id = o.retailer_id
                     WHERE o.status = 'DELIVERED' AND o.delivered_at >= :f AND o.delivered_at < :t + INTERVAL 1 DAY AND (:r IS NULL OR o.retailer_id = :r)
-                    GROUP BY DATE(o.delivered_at), r.shop_name, oi.product_name_snapshot ORDER BY day, shop, product""";
+                    GROUP BY DATE(o.delivered_at), r.shop_name, oi.product_name_snapshot, oi.sale_unit ORDER BY day, shop, product, MIN(oi.egg_qty DIV oi.unit_count)""";
             case "cod" -> """
                     SELECT r.shop_name AS shop, COUNT(*) AS deliveredCodOrders,
                            SUM(IF(o.payment_status = 'PAID', o.grand_total, 0)) AS collected,
