@@ -320,7 +320,7 @@ class AcceptanceTests extends IntegrationTestBase {
         // every retailer row's on-hand equals the sum of its ledger movements
         int mismatches = db.sql("""
                 SELECT COUNT(*) FROM retailer_inventory ri WHERE ri.on_hand_qty <> (
-                  SELECT COALESCE(SUM(CASE WHEN st.txn_type IN ('RECEIPT_IN','ADJUSTMENT_PLUS') THEN st.qty
+                  SELECT COALESCE(SUM(CASE WHEN st.txn_type IN ('RECEIPT_IN','ADJUSTMENT_PLUS','SALE_RETURN') THEN st.qty
                                            WHEN st.txn_type IN ('SALE','WASTAGE','WRITE_OFF','ADJUSTMENT_MINUS') THEN -st.qty ELSE 0 END),0)
                   FROM stock_transactions st WHERE st.location_type = 'RETAILER' AND st.retailer_id = ri.retailer_id AND st.batch_id = ri.batch_id)""")
                 .query(Integer.class).single();

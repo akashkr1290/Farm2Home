@@ -10,7 +10,7 @@ class ComplaintCard extends StatelessWidget {
 
   /// "2 new eggs" or "₹12 back".
   static String result(BuildContext context, Complaint c) => switch (c.decision) {
-    'NEW_EGGS' => context.tr('cmp.getEggs', {'n': c.eggQty}),
+    'NEW_EGGS' => context.tr('cmp.getEggs', {'n': qtyText(context, c.eggQty, c.baseUnit)}),
     'MONEY_BACK' => context.tr('cmp.getMoney', {'amt': money(c.refundAmount)}),
     _ => '',
   };
@@ -35,11 +35,11 @@ class ComplaintCard extends StatelessWidget {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ),
-                  StatusChip(c.status, prefix: 'cmpst'),
+                  StatusChip(c.toHandOver ? 'WORKING' : c.status, prefix: 'cmpst'),
                 ],
               ),
               Text(
-                '${context.tr('cmp.p.${c.problem}')} · ${context.tr('eggs', {'n': c.eggQty})} · ${c.productName}',
+                '${context.tr('cmp.p.${c.problem}')} · ${qtyText(context, c.eggQty, c.baseUnit)} · ${c.productName}',
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               Text([c.orderNo, if (showShop) c.shopName, dateTimeText(c.createdAt)].join(' · '), style: muted),

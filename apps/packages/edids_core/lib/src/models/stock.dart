@@ -68,6 +68,7 @@ class Batch {
     required this.farmOnHand,
     required this.farmBlocked,
     required this.farmInTransit,
+    this.baseUnit = 'EGG',
   });
 
   final int id;
@@ -82,6 +83,7 @@ class Batch {
   final int farmOnHand;
   final int farmBlocked;
   final int farmInTransit;
+  final String baseUnit;
 
   int get farmAvailable => farmOnHand - farmBlocked;
 
@@ -98,6 +100,7 @@ class Batch {
     farmOnHand: asInt(j['farmOnHand']),
     farmBlocked: asInt(j['farmBlocked']),
     farmInTransit: asInt(j['farmInTransit']),
+    baseUnit: asStr(j['baseUnit']) ?? 'EGG',
   );
 }
 
@@ -115,6 +118,7 @@ class ShopBatch {
     required this.reserved,
     required this.blocked,
     required this.available,
+    this.baseUnit = 'EGG',
   });
 
   final int batchId;
@@ -128,6 +132,7 @@ class ShopBatch {
   final int reserved;
   final int blocked;
   final int available;
+  final String baseUnit;
 
   factory ShopBatch.fromJson(Map<String, dynamic> j) => ShopBatch(
     batchId: asInt(j['batchId']),
@@ -141,6 +146,7 @@ class ShopBatch {
     reserved: asInt(j['reserved']),
     blocked: asInt(j['blocked']),
     available: asInt(j['available']),
+    baseUnit: asStr(j['baseUnit']) ?? 'EGG',
   );
 }
 
@@ -157,6 +163,7 @@ class DispatchItem {
     this.damagedQty,
     this.shortQty,
     this.discrepancyResolution,
+    this.baseUnit = 'EGG',
   });
 
   final int id;
@@ -170,6 +177,7 @@ class DispatchItem {
   final int? damagedQty;
   final int? shortQty;
   final String? discrepancyResolution;
+  final String baseUnit;
 
   bool get hasDiscrepancy => (damagedQty ?? 0) + (shortQty ?? 0) > 0;
 
@@ -185,6 +193,7 @@ class DispatchItem {
     damagedQty: asIntOrNull(j['damagedQty']),
     shortQty: asIntOrNull(j['shortQty']),
     discrepancyResolution: asStr(j['discrepancyResolution']),
+    baseUnit: asStr(j['baseUnit']) ?? 'EGG',
   );
 }
 

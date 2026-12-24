@@ -109,7 +109,7 @@ class _ItemPicturesScreenState extends State<ItemPicturesScreen> {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: SizedBox.square(dimension: 72, child: ItemPicture(p.name, p.imageUrl)),
+            child: SizedBox.square(dimension: 72, child: ItemPicture(p.name, p.imageUrl, egg: p.baseUnit == 'EGG')),
           ),
           const SizedBox(width: 14),
           Expanded(

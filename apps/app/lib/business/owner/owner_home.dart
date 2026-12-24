@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../common/business_notifications.dart';
 import '../common/complaints_screen.dart';
 import '../common/logout_tile.dart';
+import '../common/counter_sales.dart';
+import '../common/report_views.dart';
 import 'admin_screens.dart';
 import 'admin_tools.dart';
 import 'batch_requests_screen.dart';
@@ -70,8 +72,9 @@ final List<MenuEntry> ownerMenu = [
   MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen()),
   MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
   MenuEntry(Icons.payments_outlined, 'payments.title', (_) => const PaymentsScreen(), ownerOnly: true),
-  MenuEntry(Icons.bar_chart, 'rep.title', (_) => const OwnerReportsScreen(), ownerOnly: true),
-  MenuEntry(Icons.support_agent, 'cmp.title', (_) => const ComplaintsScreen(), ownerOnly: true),
+  MenuEntry(Icons.bar_chart, 'rep.title', (_) => const ReportsHome(), ownerOnly: true),
+  MenuEntry(Icons.point_of_sale, 'counter.sales', (_) => const CounterSalesScreen(), ownerOnly: true),
+  MenuEntry(Icons.report_problem_outlined, 'cmp.title', (_) => const ComplaintsScreen(), ownerOnly: true),
   MenuEntry(Icons.star_outline, 'fb.title', (_) => const FeedbackScreen(), ownerOnly: true),
   MenuEntry(Icons.people_outline, 'cust.title', (_) => const CustomersScreen(), ownerOnly: true),
   MenuEntry(Icons.schedule, 'dc.title', (_) => const DeliveryChargeScreen(), ownerOnly: true),

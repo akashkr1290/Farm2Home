@@ -2,32 +2,14 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../common/reports_screen.dart';
 import 'orders_screen.dart';
 import 'delivery_charge_screen.dart';
 
-const ownerReportTypes = ['sales', 'cod', 'dispatch', 'wastage', 'demand', 'delivery-performance', 'batch-trace'];
-
-/// Owner reports with the shop filter.
-class OwnerReportsScreen extends StatelessWidget {
-  const OwnerReportsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<dynamic>(
-    future: context.api.get('/admin/retailers'),
-    builder: (context, snap) => snap.connectionState != ConnectionState.done
-        ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-        : ReportsScreen(
-            basePath: '/admin/reports',
-            types: ownerReportTypes,
-            shops: snap.hasData ? asList(snap.data, Retailer.fromJson) : const [],
-          ),
-  );
-}
-
 /// Online and cash payments; retry a failed refund (FR-046, FR-047).
 class PaymentsScreen extends StatefulWidget {
-  const PaymentsScreen({super.key});
+  const PaymentsScreen({super.key, this.method, this.status});
+  final String? method;
+  final String? status;
 
   @override
   State<PaymentsScreen> createState() => _PaymentsScreenState();
@@ -35,8 +17,8 @@ class PaymentsScreen extends StatefulWidget {
 
 class _PaymentsScreenState extends State<PaymentsScreen> {
   final _view = GlobalKey<AsyncViewState<List<Map<String, dynamic>>>>();
-  String? _status;
-  String? _method;
+  late String? _status = widget.status;
+  late String? _method = widget.method;
 
   Widget _chips(List<String?> values, String? current, String prefix, ValueChanged<String?> on) => Row(
     children: [

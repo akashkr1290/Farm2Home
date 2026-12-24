@@ -76,6 +76,7 @@ class ProductAvailability {
     this.imageUrl,
     required this.availableEggs,
     required this.sizes,
+    this.baseUnit = 'EGG',
     this.collectionDate,
     this.bestBeforeDate,
   });
@@ -85,9 +86,10 @@ class ProductAvailability {
   final String? nameHi;
   final String? imageUrl;
 
-  /// Free eggs in the shop; every size is taken from them.
+  /// Free stock in the shop in [baseUnit]; every size is taken from them.
   final int availableEggs;
   final List<ProductSize> sizes;
+  final String baseUnit;
   final DateTime? collectionDate;
   final DateTime? bestBeforeDate;
 
@@ -100,6 +102,7 @@ class ProductAvailability {
     imageUrl: asStr(j['imageUrl']),
     availableEggs: asInt(j['availableEggs']),
     sizes: asList(j['sizes'], ProductSize.fromJson),
+    baseUnit: asStr(j['baseUnit']) ?? 'EGG',
     collectionDate: asDate(j['collectionDate']),
     bestBeforeDate: asDate(j['bestBeforeDate']),
   );

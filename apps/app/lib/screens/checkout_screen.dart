@@ -139,8 +139,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               subtitle: Text(
                 bill.enough(l.product)
                     ? '${l.units} × ${context.tr('size.${l.size.saleUnit}')}'
-                          '${l.size.unitSize == 1 ? '' : ' · ${context.tr('eggs', {'n': l.eggs})}'}'
-                    : context.tr('shop.onlyEggsLeft', {'n': l.product.availableEggs}),
+                          '${l.units == 1 || l.size.unitSize == 1 ? '' : ' · ${qtyText(context, l.eggs, l.product.baseUnit)}'}'
+                    : context.tr('shop.onlyEggsLeft', {
+                        'n': qtyText(context, l.product.availableEggs, l.product.baseUnit),
+                      }),
                 style: bill.enough(l.product) ? null : TextStyle(color: cs.error),
               ),
               trailing: Row(

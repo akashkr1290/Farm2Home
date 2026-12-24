@@ -3,14 +3,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/business_notifications.dart';
 import '../common/complaints_screen.dart';
+import '../common/counter_sales.dart';
 import '../common/logout_tile.dart';
+import '../common/report_views.dart';
 import 'batch_requests_screen.dart';
+import 'counter_screen.dart';
 import 'orders_screen.dart';
 import 'receive_screen.dart';
 import 'shop_screen.dart';
 import 'stock_screen.dart';
 
-/// Retailer home: Orders, My stock, Receive stock, More. Shows only this shop's data.
+/// Retailer home: Orders, Counter, My stock, Receive stock, More. Shows only this shop's data.
 class RetailerHome extends StatefulWidget {
   const RetailerHome({super.key});
 
@@ -20,11 +23,13 @@ class RetailerHome extends StatefulWidget {
 
 class _RetailerHomeState extends State<RetailerHome> {
   int _tab = 0;
+  final _counter = GlobalKey<CounterScreenState>();
 
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
       const RetailerOrdersScreen(),
+      CounterScreen(key: _counter),
       const RetailerStockScreen(),
       const ReceiveScreen(),
       const RetailerMoreScreen(),
@@ -33,11 +38,15 @@ class _RetailerHomeState extends State<RetailerHome> {
       body: IndexedStack(index: _tab, children: pages),
       bottomNavigationBar: SoftNavBar(
         index: _tab,
-        onTap: (i) => setState(() => _tab = i),
+        onTap: (i) {
+          setState(() => _tab = i);
+          if (i == 1) _counter.currentState?.reload();
+        },
         items: [
           (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
+          (Icons.point_of_sale, context.tr('counter.tab')),
           (Icons.inventory_2_outlined, context.tr('rt.stock')),
-          (Icons.local_shipping_outlined, context.tr('rt.receive')),
+          (Icons.local_shipping_outlined, context.tr('rt.receiveTab')),
           (Icons.menu, context.tr('owner.tab.more')),
         ],
       ),
@@ -48,9 +57,10 @@ class _RetailerHomeState extends State<RetailerHome> {
 /// Screens listed under More for retailers.
 final List<(IconData, String, WidgetBuilder)> retailerMenu = [
   (Icons.move_to_inbox_outlined, 'req.mine', (_) => const ShopBatchRequestsScreen()),
-  (Icons.support_agent, 'cmp.title', (_) => const ComplaintsScreen()),
+  (Icons.point_of_sale, 'counter.sales', (_) => const CounterSalesScreen()),
+  (Icons.report_problem_outlined, 'cmp.title', (_) => const ComplaintsScreen()),
   (Icons.storefront, 'rt.myShop', (_) => const MyShopScreen()),
-  (Icons.bar_chart, 'rep.title', (_) => const RetailerReportsScreen()),
+  (Icons.bar_chart, 'rep.title', (_) => const ReportsHome()),
 ];
 
 class RetailerMoreScreen extends StatelessWidget {

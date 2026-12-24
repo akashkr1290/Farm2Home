@@ -315,7 +315,10 @@ class ItemsCard extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
-              child: SizedBox.square(dimension: 54, child: ItemPicture(l.productName, l.imageUrl)),
+              child: SizedBox.square(
+                dimension: 54,
+                child: ItemPicture(l.productName, l.imageUrl, egg: baseUnitOf(l.saleUnit) == 'EGG'),
+              ),
             ),
             const SizedBox(width: 14),
             Expanded(

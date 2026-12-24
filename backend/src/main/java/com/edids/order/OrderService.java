@@ -1,9 +1,11 @@
 package com.edids.order;
 
+import com.edids.catalog.BaseUnit;
 import com.edids.catalog.CatalogService;
 import com.edids.complaint.ComplaintService;
 import com.edids.common.Geo;
 import com.edids.common.ApiException;
+import com.edids.common.BusinessDays;
 import com.edids.common.SettingsService;
 import com.edids.delivery.DeliveryChargeService;
 import com.edids.inventory.InventoryService;
@@ -47,12 +49,13 @@ public class OrderService {
     private final DeliveryChargeService charges;
     private final CatalogService catalog;
     private final DeliveryTimeService times;
+    private final BusinessDays days;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(JdbcClient db, InventoryService inv, AssignmentService assign, PaymentService payments,
                         NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos,
-                        DeliveryChargeService charges, CatalogService catalog, DeliveryTimeService times) {
-        this.times = times; this.catalog = catalog; this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
+                        DeliveryChargeService charges, CatalogService catalog, DeliveryTimeService times, BusinessDays days) {
+        this.days = days; this.times = times; this.catalog = catalog; this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
         this.notify = notify; this.settings = settings; this.json = json; this.photos = photos; this.charges = charges;
     }
 
@@ -91,7 +94,7 @@ public class OrderService {
         Map<Long, Integer> avail = inv.availableByProduct(rid);
         var sizes = catalog.sizes(null);
         List<OrderDtos.ProductAvailability> products = db.sql("""
-                SELECT p.id, p.name, p.name_hi, p.sale_unit, p.unit_size, p.current_price, p.image_url,
+                SELECT p.id, p.name, p.name_hi, p.sale_unit, p.unit_size, p.current_price, p.image_url, p.base_unit,
                        (SELECT b.collection_date FROM retailer_inventory ri JOIN egg_batches b ON b.id = ri.batch_id
                          WHERE ri.retailer_id = :r AND ri.product_id = p.id AND b.status = 'ACTIVE' AND b.best_before_date > CURDATE()
                            AND ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty > 0 ORDER BY b.best_before_date, ri.id LIMIT 1) AS cdate,
@@ -103,7 +106,8 @@ public class OrderService {
                         rs.getString("sale_unit"), rs.getInt("unit_size"), rs.getBigDecimal("current_price"), rs.getString("image_url"),
                         avail.getOrDefault(rs.getLong("id"), 0) / rs.getInt("unit_size"),
                         rs.getObject("cdate", LocalDate.class), rs.getObject("bdate", LocalDate.class),
-                        avail.getOrDefault(rs.getLong("id"), 0), sizes.getOrDefault(rs.getLong("id"), List.of())))
+                        avail.getOrDefault(rs.getLong("id"), 0), sizes.getOrDefault(rs.getLong("id"), List.of()),
+                        BaseUnit.valueOf(rs.getString("base_unit"))))
                 .list();
         return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), times.totalMinutes(pick.distanceKm()) + " min", min, d.charge(), d.freeAbove(), d.from(), d.until(), products, null);
     }
@@ -245,8 +249,8 @@ public class OrderService {
                 db.sql("UPDATE deliveries SET out_for_delivery_at = NOW(3), delivered_by_user_id = ? WHERE order_id = ? AND attempt_no = ?")
                         .params(u.id(), orderId, attempt).update();
                 long left = Math.max(1, Duration.between(LocalDateTime.now(), get(orderId).expectedAt()).plusSeconds(59).toMinutes());
-                notify.toUser(o.customerId(), "OUT_FOR_DELIVERY", "Eggs arrive in about " + left + " min",
-                        "Order " + o.orderNo() + " is out for delivery. Please stay near your phone. Check the eggs, then give the OTP " + o.deliveryCode() + " to the shop.", "ORDER", orderId);
+                notify.toUser(o.customerId(), "OUT_FOR_DELIVERY", "Your order arrives in about " + left + " min",
+                        "Order " + o.orderNo() + " is out for delivery. Please stay near your phone. Check the items, then give the OTP " + o.deliveryCode() + " to the shop.", "ORDER", orderId);
             }
             case DELIVERED -> {
                 if (photos.find(orderId, PhotoService.Kind.DELIVERY).isEmpty())
@@ -347,7 +351,7 @@ public class OrderService {
         close(o, reason, u.id(), "RETAILER");
         String shop = db.sql("SELECT shop_name FROM retailers WHERE id = ?").param(rid).query(String.class).single();
         notify.toOwners("SHOP_CANCELLED_ORDER", "Shop cancelled an order", shop + " cancelled " + o.orderNo() + ". " + reason
-                + (r.reason().eggsSellable ? "" : ". These eggs are blocked in the shop's stock."), "ORDER", orderId);
+                + (r.reason().eggsSellable ? "" : ". This stock is blocked in the shop's stock."), "ORDER", orderId);
         return getForRetailer(orderId, rid);
     }
 
@@ -499,22 +503,24 @@ public class OrderService {
         return recent ? o.forShop(o.customerMobile(), o.deliveryAddress()) : o.forShop(mask(o.customerMobile()), "(hidden)");
     }
 
+    /** {@code status} can also be OPEN: everything that is neither delivered nor cancelled. */
     public List<Map<String, Object>> search(Long customerId, Long retailerId, String status, LocalDate from, LocalDate to,
                                             String pincode, String q, int limit, int offset) {
         return db.sql("""
                 SELECT o.id, o.order_no AS orderNo, o.status, o.payment_method AS paymentMethod, o.payment_status AS paymentStatus,
                        o.grand_total AS grandTotal, o.retailer_id AS retailerId, r.shop_name AS shopName,
                        JSON_UNQUOTE(JSON_EXTRACT(o.delivery_address_snapshot, '$.pincode')) AS pincode,
-                       (SELECT GROUP_CONCAT(CONCAT(oi.unit_count, ' x ', oi.product_name_snapshot, CASE oi.sale_unit WHEN 'PACK_6' THEN ' (pack of 6)'
-                               WHEN 'PACK_12' THEN ' (pack of 12)' WHEN 'TRAY_30' THEN ' (tray of 30)' ELSE '' END) ORDER BY oi.id SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS summary,
+                       (SELECT GROUP_CONCAT(CONCAT(oi.unit_count, ' x ', oi.product_name_snapshot, """ + CatalogService.sizeSql("oi.sale_unit") + """
+                       ) ORDER BY oi.id SEPARATOR ', ') FROM order_items oi WHERE oi.order_id = o.id) AS summary,
                        o.confirmed_at AS confirmedAt, o.delivered_at AS deliveredAt
                 FROM orders o JOIN retailers r ON r.id = o.retailer_id
-                WHERE (:c IS NULL OR o.customer_id = :c) AND (:r IS NULL OR o.retailer_id = :r) AND (:s IS NULL OR o.status = :s)
-                  AND (:f IS NULL OR o.confirmed_at >= :f) AND (:t IS NULL OR o.confirmed_at < DATE_ADD(:t, INTERVAL 1 DAY))
+                WHERE (:c IS NULL OR o.customer_id = :c) AND (:r IS NULL OR o.retailer_id = :r) AND (:s IS NULL OR o.status = :s OR (:s = 'OPEN' AND o.status NOT IN ('DELIVERED', 'CANCELLED')))
+                  AND (:f IS NULL OR o.confirmed_at >= :f) AND (:t IS NULL OR o.confirmed_at < :t)
                   AND (:p IS NULL OR JSON_UNQUOTE(JSON_EXTRACT(o.delivery_address_snapshot, '$.pincode')) = :p)
                   AND (:q IS NULL OR o.order_no LIKE CONCAT('%', :q, '%'))
                 ORDER BY o.id DESC LIMIT :l OFFSET :o""")
-                .param("c", customerId).param("r", retailerId).param("s", status).param("f", from).param("t", to)
+                .param("c", customerId).param("r", retailerId).param("s", status)
+                .param("f", from == null ? null : days.start(from)).param("t", to == null ? null : days.start(to.plusDays(1)))
                 .param("p", pincode).param("q", q).param("l", limit).param("o", offset).query().listOfRows();
     }
 

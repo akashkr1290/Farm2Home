@@ -1,8 +1,6 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../common/reports_screen.dart';
-
 /// The shop's own details (read-only; the owner edits them).
 class MyShopScreen extends StatelessWidget {
   const MyShopScreen({super.key});
@@ -44,16 +42,5 @@ class MyShopScreen extends StatelessWidget {
         );
       },
     ),
-  );
-}
-
-/// Reports limited to this shop.
-class RetailerReportsScreen extends StatelessWidget {
-  const RetailerReportsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) => const ReportsScreen(
-    basePath: '/retailer/reports',
-    types: ['sales', 'cod', 'dispatch', 'wastage', 'delivery-performance'],
   );
 }

@@ -5,7 +5,9 @@ import '../common/order_widgets.dart';
 
 /// All orders across shops with filters (FR-041); reassign or cancel (FR-042, FR-043).
 class OwnerOrdersScreen extends StatefulWidget {
-  const OwnerOrdersScreen({super.key});
+  const OwnerOrdersScreen({super.key, this.status, this.today = true});
+  final String? status;
+  final bool today;
 
   @override
   State<OwnerOrdersScreen> createState() => _OwnerOrdersScreenState();
@@ -14,8 +16,8 @@ class OwnerOrdersScreen extends StatefulWidget {
 class _OwnerOrdersScreenState extends State<OwnerOrdersScreen> {
   final _view = GlobalKey<AsyncViewState<List<OrderSummary>>>();
   final _q = TextEditingController();
-  String? _status;
-  bool _today = true;
+  late String? _status = widget.status;
+  late bool _today = widget.today;
 
   void _reload() => _view.currentState?.reload();
 
@@ -53,7 +55,7 @@ class _OwnerOrdersScreenState extends State<OwnerOrdersScreen> {
                   },
                 ),
                 const SizedBox(width: 6),
-                for (final s in const [null, ...OrderStatus.flow, OrderStatus.failed, OrderStatus.cancelled])
+                for (final s in const [null, 'OPEN', ...OrderStatus.flow, OrderStatus.failed, OrderStatus.cancelled])
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: ChoiceChip(

@@ -1,6 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/form_fields.dart';
 import '../common/business_notifications.dart';
 import '../owner/dispatch_screen.dart';
 
@@ -84,13 +85,13 @@ class ReceiveDetailScreen extends StatefulWidget {
 }
 
 class _Count {
-  _Count(this.item) : received = TextEditingController(text: '${item.dispatchedQty}');
+  _Count(this.item) : received = TextEditingController(text: qtyInput(item.dispatchedQty, item.baseUnit));
   final DispatchItem item;
   final TextEditingController received;
   final damaged = TextEditingController(text: '0');
 
-  int get r => int.tryParse(received.text) ?? -1;
-  int get d => int.tryParse(damaged.text) ?? -1;
+  int get r => parseQty(received.text, item.baseUnit) ?? -1;
+  int get d => parseQty(damaged.text, item.baseUnit) ?? -1;
   int get short => item.dispatchedQty - r - d;
   bool get valid => r >= 0 && d >= 0 && short >= 0;
 }
@@ -123,8 +124,13 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
   }
 
   Future<void> _submit() async {
-    final issues = _counts.fold<int>(0, (s, c) => s + c.d + c.short);
-    final text = issues == 0 ? context.tr('rt.confirmAll') : context.tr('rt.confirmIssues', {'n': issues});
+    final issues = [
+      for (final c in _counts)
+        if (c.d + c.short > 0) '${c.item.productName} ${qtyText(context, c.d + c.short, c.item.baseUnit)}',
+    ];
+    final text = issues.isEmpty
+        ? context.tr('rt.confirmAll')
+        : context.tr('rt.confirmIssues', {'n': issues.join(', ')});
     if (!await confirm(context, text) || !mounted) return;
     setState(() => _saving = true);
     final ok = await guard(
@@ -186,25 +192,25 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
         children: [
           Text('${c.item.productName} · ${c.item.batchCode}', style: Theme.of(context).textTheme.titleMedium),
           Text(
-            '${context.tr('rt.sent')}: ${c.item.dispatchedQty} · ${context.tr('batch.bestBefore')}: ${dateText(c.item.bestBeforeDate)}',
+            '${context.tr('rt.sent')}: ${qtyText(context, c.item.dispatchedQty, c.item.baseUnit)} · ${context.tr('batch.bestBefore')}: ${dateText(c.item.bestBeforeDate)}',
           ),
           const SizedBox(height: 8),
           Row(
             children: [
               Expanded(
-                child: TextField(
-                  controller: c.received,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: context.tr('rt.goodEggs')),
+                child: QtyField(
+                  c.received,
+                  c.item.baseUnit,
+                  label: context.tr('rt.goodEggs'),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: TextField(
-                  controller: c.damaged,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(labelText: context.tr('disp.damaged')),
+                child: QtyField(
+                  c.damaged,
+                  c.item.baseUnit,
+                  label: context.tr('disp.damaged'),
                   onChanged: (_) => setState(() {}),
                 ),
               ),
@@ -213,8 +219,8 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
           const SizedBox(height: 4),
           Text(
             c.valid
-                ? '${context.tr('disp.short')}: ${c.short}'
-                : context.tr('rt.countInvalid', {'n': c.item.dispatchedQty}),
+                ? '${context.tr('disp.short')}: ${qtyText(context, c.short, c.item.baseUnit)}'
+                : context.tr('rt.countInvalid', {'n': qtyText(context, c.item.dispatchedQty, c.item.baseUnit)}),
             style: TextStyle(color: !c.valid || c.short > 0 ? Theme.of(context).colorScheme.error : null),
           ),
         ],

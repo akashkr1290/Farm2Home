@@ -20,7 +20,7 @@ public class ComplaintControllers {
         @GetMapping("/complaints")
         public List<ComplaintService.Complaint> list(@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
             int l = Page.limit(size);
-            return svc.list(AuthUser.current().id(), null, null, l, Page.offset(page, l));
+            return svc.list(AuthUser.current().id(), null, null, null, l, Page.offset(page, l));
         }
 
         /** Sent before the complaint itself. */
@@ -42,10 +42,13 @@ public class ComplaintControllers {
         public Retailer(ComplaintService svc) { this.svc = svc; }
 
         @GetMapping
-        public List<ComplaintService.Complaint> list(@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        public List<ComplaintService.Complaint> list(@RequestParam(required = false) ComplaintService.Stage stage, @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
             int l = Page.limit(size);
-            return svc.list(null, AuthUser.current().requireRetailer(), null, l, Page.offset(page, l));
+            return svc.list(null, AuthUser.current().requireRetailer(), null, stage, l, Page.offset(page, l));
         }
+
+        @GetMapping("/summary")
+        public ComplaintService.Summary summary() { return svc.summary(AuthUser.current().requireRetailer()); }
 
         @GetMapping("/{id}")
         public ComplaintService.Complaint get(@PathVariable long id) { return svc.getForRetailer(id, AuthUser.current().requireRetailer()); }
@@ -67,11 +70,15 @@ public class ComplaintControllers {
         public Admin(ComplaintService svc) { this.svc = svc; }
 
         @GetMapping
-        public List<ComplaintService.Complaint> list(@RequestParam(required = false) String status, @RequestParam(required = false) Integer page,
+        public List<ComplaintService.Complaint> list(@RequestParam(required = false) String status, @RequestParam(required = false) ComplaintService.Stage stage,
+                                                     @RequestParam(required = false) Integer page,
                                                      @RequestParam(required = false) Integer size) {
             int l = Page.limit(size);
-            return svc.list(null, null, status, l, Page.offset(page, l));
+            return svc.list(null, null, status, stage, l, Page.offset(page, l));
         }
+
+        @GetMapping("/summary")
+        public ComplaintService.Summary summary() { return svc.summary(null); }
 
         @GetMapping("/{id}")
         public ComplaintService.Complaint get(@PathVariable long id) { return svc.get(id); }

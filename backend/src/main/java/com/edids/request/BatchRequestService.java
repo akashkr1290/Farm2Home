@@ -1,5 +1,6 @@
 package com.edids.request;
 
+import com.edids.catalog.BaseUnit;
 import com.edids.common.ApiException;
 import com.edids.notification.NotificationService;
 import com.edids.security.AuthUser;
@@ -42,7 +43,7 @@ public class BatchRequestService {
     public record RejectReq(@NotBlank @Size(max = 300) String reason) {}
 
     public record Item(long productId, String productName, String productNameHi, String saleUnit, int unitSize,
-                       int requestedUnits, Integer acceptedUnits, int farmAvailableUnits) {}
+                       int requestedUnits, Integer acceptedUnits, int farmAvailableUnits, BaseUnit baseUnit) {}
 
     public record Event(String status, String changedByRole, String note, LocalDateTime changedAt) {}
 
@@ -56,7 +57,7 @@ public class BatchRequestService {
         if (r.neededBy().isBefore(LocalDate.now(ZONE))) throw ApiException.badRequest("Choose today or a later date");
         Map<Long, Integer> units = units(r.items());
         units.values().removeIf(q -> q == 0);
-        if (units.isEmpty()) throw ApiException.badRequest("Enter how many eggs you need");
+        if (units.isEmpty()) throw ApiException.badRequest("Enter how much you need");
         var kh = new GeneratedKeyHolder();
         db.sql("INSERT INTO batch_requests (request_no, retailer_id, needed_by, remarks, created_by) VALUES (CONCAT('TMP-', UUID_SHORT()),?,?,?,?)")
                 .params(rid, r.neededBy(), blankToNull(r.remarks()), u.id()).update(kh);
@@ -71,7 +72,7 @@ public class BatchRequestService {
         }
         history(id, "PENDING", u, blankToNull(r.remarks()));
         Request q = get(id);
-        notify.toOwners("BATCH_REQUEST", "Eggs needed: " + q.shopName(),
+        notify.toOwners("BATCH_REQUEST", "Stock needed: " + q.shopName(),
                 q.requestNo() + ": " + summary(q, false) + ". Needed by " + q.neededBy(), REF, id);
         return q;
     }
@@ -173,7 +174,7 @@ public class BatchRequestService {
                        i.requested_qty DIV i.unit_size AS requested_units, i.accepted_qty DIV i.unit_size AS accepted_units,
                        COALESCE((SELECT SUM(f.on_hand_qty - f.blocked_qty) FROM farm_inventory f JOIN egg_batches b ON b.id = f.batch_id
                                  WHERE f.product_id = i.product_id AND b.status = 'ACTIVE' AND b.best_before_date > CURDATE()), 0)
-                           DIV i.unit_size AS farm_available_units
+                           DIV i.unit_size AS farm_available_units, p.base_unit
                 FROM batch_request_items i JOIN products p ON p.id = i.product_id WHERE i.request_id = ? ORDER BY i.id""")
                 .param(v.id()).query(Item.class).list();
         List<Event> events = new ArrayList<>(db.sql("""
@@ -217,7 +218,8 @@ public class BatchRequestService {
     }
 
     private static String summary(Request q, boolean accepted) {
-        return q.items().stream().map(i -> i.productName() + " " + (accepted ? i.acceptedUnits() : i.requestedUnits()) * i.unitSize() + " eggs")
+        return q.items().stream()
+                .map(i -> i.productName() + " " + i.baseUnit().text((accepted ? i.acceptedUnits() : i.requestedUnits()) * i.unitSize()))
                 .collect(Collectors.joining(", "));
     }
 

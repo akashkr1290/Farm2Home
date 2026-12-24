@@ -37,7 +37,7 @@ class DeliveryTimeTests extends IntegrationTestBase {
         db.sql("UPDATE orders SET out_for_delivery_at = out_for_delivery_at - INTERVAL 5 MINUTE WHERE id = ?").param(id).update();
         assertThat(minutesLeft(far, id)).isBetween(8L, 9L);
         assertThat(db.sql("SELECT title FROM notifications WHERE type = 'OUT_FOR_DELIVERY' AND ref_id = ?").param(id).query(String.class).single())
-                .isEqualTo("Eggs arrive in about 14 min");
+                .isEqualTo("Your order arrives in about 14 min");
     }
 
     @Test

@@ -7,7 +7,8 @@ const dispatchStatuses = ['DRAFT', 'DISPATCHED', 'PARTIALLY_RECEIVED', 'RECEIVED
 
 /// Stock sent from the farm to shops (FR-016..FR-020).
 class DispatchesScreen extends StatefulWidget {
-  const DispatchesScreen({super.key});
+  const DispatchesScreen({super.key, this.status});
+  final String? status;
 
   @override
   State<DispatchesScreen> createState() => _DispatchesScreenState();
@@ -15,7 +16,7 @@ class DispatchesScreen extends StatefulWidget {
 
 class _DispatchesScreenState extends State<DispatchesScreen> {
   final _view = GlobalKey<AsyncViewState<List<Dispatch>>>();
-  String? _status;
+  late String? _status = widget.status;
 
   Future<void> _push(Widget w) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => w));
@@ -74,6 +75,15 @@ class _DispatchesScreenState extends State<DispatchesScreen> {
   );
 }
 
+/// "300 eggs, 5 kg": the same units added together.
+String dispatchTotal(BuildContext context, Dispatch d) {
+  final sums = <String, int>{};
+  for (final i in d.items) {
+    sums[i.baseUnit] = (sums[i.baseUnit] ?? 0) + i.dispatchedQty;
+  }
+  return [for (final e in sums.entries) qtyText(context, e.value, e.key)].join(', ');
+}
+
 /// Row for a dispatch; shared with the retailer screens.
 class DispatchTile extends StatelessWidget {
   const DispatchTile(this.d, {super.key, this.onTap});
@@ -84,7 +94,7 @@ class DispatchTile extends StatelessWidget {
   Widget build(BuildContext context) => Card(
     child: ListTile(
       title: Text('${d.dispatchNo} · ${d.shopName}'),
-      subtitle: Text('${context.tr('eggs', {'n': d.totalQty})} · ${dateTimeText(d.dispatchedAt ?? d.createdAt)}'),
+      subtitle: Text('${dispatchTotal(context, d)} · ${dateTimeText(d.dispatchedAt ?? d.createdAt)}'),
       trailing: StatusChip(d.status, prefix: 'dstatus'),
       onTap: onTap,
     ),
@@ -121,7 +131,7 @@ class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
               children: [
                 for (final i in d.items.where((i) => i.hasDiscrepancy)) ...[
                   Text(
-                    '${i.productName} · ${i.batchCode}: ${context.tr('disp.missing', {'n': (i.damagedQty ?? 0) + (i.shortQty ?? 0)})}',
+                    '${i.productName} · ${i.batchCode}: ${context.tr('disp.missing', {'n': qtyText(context, (i.damagedQty ?? 0) + (i.shortQty ?? 0), i.baseUnit)})}',
                   ),
                   RadioGroup<String>(
                     groupValue: choice[i.id],
@@ -225,16 +235,22 @@ class DispatchSummary extends StatelessWidget {
               subtitle: Text(
                 [
                   '${context.tr('batch.bestBefore')}: ${dateText(i.bestBeforeDate)}',
-                  if (i.receivedQty != null) '${context.tr('disp.received')}: ${i.receivedQty}',
-                  if ((i.damagedQty ?? 0) > 0) '${context.tr('disp.damaged')}: ${i.damagedQty}',
-                  if ((i.shortQty ?? 0) > 0) '${context.tr('disp.short')}: ${i.shortQty}',
+                  if (i.receivedQty != null)
+                    '${context.tr('disp.received')}: ${qtyText(context, i.receivedQty!, i.baseUnit)}',
+                  if ((i.damagedQty ?? 0) > 0)
+                    '${context.tr('disp.damaged')}: ${qtyText(context, i.damagedQty!, i.baseUnit)}',
+                  if ((i.shortQty ?? 0) > 0)
+                    '${context.tr('disp.short')}: ${qtyText(context, i.shortQty!, i.baseUnit)}',
                   if (i.discrepancyResolution != null) context.tr('disp.res.${i.discrepancyResolution}'),
                 ].join(' · '),
               ),
-              trailing: Text('${i.dispatchedQty}', style: Theme.of(context).textTheme.titleMedium),
+              trailing: Text(
+                qtyText(context, i.dispatchedQty, i.baseUnit),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
           const Divider(),
-          InfoRow(context.tr('total'), context.tr('eggs', {'n': d.totalQty}), bold: true),
+          InfoRow(context.tr('total'), dispatchTotal(context, d), bold: true),
         ],
       ),
     ),
@@ -257,6 +273,7 @@ class _Line {
   Product? product;
   Batch? batch;
   final qty = TextEditingController();
+  String get base => product?.baseUnit ?? 'EGG';
 }
 
 class _DispatchFormScreenState extends State<DispatchFormScreen> {
@@ -303,7 +320,7 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
         if ((i.acceptedUnits ?? 0) > 0)
           _Line()
             ..product = _products.where((p) => p.id == i.productId).firstOrNull
-            ..qty.text = '${i.acceptedUnits! * i.unitSize}',
+            ..qty.text = qtyInput(i.acceptedUnits! * i.unitSize, baseUnitOf(i.saleUnit)),
     ];
     if (wanted.isEmpty) return;
     _lines
@@ -320,7 +337,11 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
       'retailerId': _shop!.id,
       'lines': [
         for (final l in _lines)
-          {'productId': l.batch == null ? l.product!.id : null, 'batchId': l.batch?.id, 'qty': int.parse(l.qty.text)},
+          {
+            'productId': l.batch == null ? l.product!.id : null,
+            'batchId': l.batch?.id,
+            'qty': parseQty(l.qty.text, l.base),
+          },
       ],
       'vehicleOrNote': trimOrNull(_vehicle),
       'remarks': trimOrNull(_remarks),
@@ -406,7 +427,12 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
                     validator: (v) => v == null ? context.tr('required') : null,
                     items: [
                       for (final p in _products)
-                        DropdownMenuItem(value: p, child: Text('${p.localName(context.isHindi)} (${_available(p)})')),
+                        DropdownMenuItem(
+                          value: p,
+                          child: Text(
+                            '${p.localName(context.isHindi)} (${qtyText(context, _available(p), p.baseUnit)})',
+                          ),
+                        ),
                     ],
                     onChanged: (v) => setState(() {
                       l.product = v;
@@ -430,23 +456,22 @@ class _DispatchFormScreenState extends State<DispatchFormScreen> {
                 for (final b in batches)
                   DropdownMenuItem<Batch?>(
                     value: b,
-                    child: Text('${b.batchCode} · ${dateText(b.bestBeforeDate)} (${b.farmAvailable})'),
+                    child: Text(
+                      '${b.batchCode} · ${dateText(b.bestBeforeDate)} (${qtyText(context, b.farmAvailable, b.baseUnit)})',
+                    ),
                   ),
               ],
               onChanged: (v) => setState(() => l.batch = v),
             ),
             const SizedBox(height: 8),
-            TextFormField(
-              controller: l.qty,
-              keyboardType: TextInputType.number,
-              decoration: InputDecoration(
-                labelText: context.tr('stock.eggsQty'),
-                helperText: context.tr('disp.max', {'n': max}),
-              ),
+            QtyField(
+              l.qty,
+              l.base,
+              helper: context.tr('disp.max', {'n': qtyText(context, max, l.base)}),
               validator: (v) {
-                final q = int.tryParse(v ?? '') ?? 0;
+                final q = parseQty(v ?? '', l.base) ?? 0;
                 if (q <= 0) return context.tr('required');
-                if (q > max) return context.tr('disp.tooMany', {'n': max});
+                if (q > max) return context.tr('disp.tooMany', {'n': qtyText(context, max, l.base)});
                 return null;
               },
             ),

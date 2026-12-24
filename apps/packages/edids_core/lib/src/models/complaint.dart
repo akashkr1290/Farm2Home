@@ -25,6 +25,7 @@ class Complaint {
     this.photoId,
     this.customerOrders,
     this.customerComplaints,
+    this.baseUnit = 'EGG',
   });
 
   static const problems = ['BROKEN', 'BAD', 'SHORT', 'OTHER'];
@@ -61,6 +62,7 @@ class Complaint {
   /// Only for the owner.
   final int? customerOrders;
   final int? customerComplaints;
+  final String baseUnit;
 
   bool get isOpen => status == 'OPEN';
   bool get toHandOver => status == 'SOLVED' && settledAt == null;
@@ -88,5 +90,6 @@ class Complaint {
     photoId: asIntOrNull(j['photoId']),
     customerOrders: asIntOrNull(j['customerOrders']),
     customerComplaints: asIntOrNull(j['customerComplaints']),
+    baseUnit: asStr(j['baseUnit']) ?? 'EGG',
   );
 }

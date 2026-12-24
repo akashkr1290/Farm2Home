@@ -21,15 +21,30 @@ public class ReportControllers {
     @PreAuthorize("hasRole('OWNER')")
     public static class Admin {
         private final ReportService reports;
+        private final ReportViews views;
         private final SettingsService settings;
         private final org.springframework.jdbc.core.simple.JdbcClient db;
 
-        public Admin(ReportService reports, SettingsService settings, org.springframework.jdbc.core.simple.JdbcClient db) {
-            this.reports = reports; this.settings = settings; this.db = db;
+        public Admin(ReportService reports, ReportViews views, SettingsService settings, org.springframework.jdbc.core.simple.JdbcClient db) {
+            this.reports = reports; this.views = views; this.settings = settings; this.db = db;
         }
 
         @GetMapping("/dashboard")
         public Map<String, Object> dashboard() { return reports.dashboard(); }
+
+        @GetMapping("/reports/overview")
+        public List<ReportViews.Headline> overview(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                                   @RequestParam(required = false) Long retailerId) {
+            return views.overview(from, to, retailerId, ReportViews.TOPICS);
+        }
+
+        @GetMapping("/reports/view/{topic}")
+        public ReportViews.View view(@PathVariable String topic, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                     @RequestParam(required = false) Long retailerId) {
+            return views.view(topic, from, to, retailerId);
+        }
 
         @GetMapping("/reports/{type}")
         public ResponseEntity<?> report(@PathVariable String type,
@@ -69,9 +84,24 @@ public class ReportControllers {
     @RestController
     @RequestMapping("/api/v1/retailer/reports")
     public static class Retailer {
-        private static final Set<String> ALLOWED = Set.of("sales", "cod", "dispatch", "wastage", "delivery-performance");
+        private static final Set<String> ALLOWED = Set.of("sales", "counter", "cod", "dispatch", "stock", "wastage", "delivery-performance", "ratings", "problems");
+        private static final List<String> TOPICS = ReportViews.TOPICS.stream().filter(t -> !t.equals("areas")).toList();
         private final ReportService reports;
-        public Retailer(ReportService reports) { this.reports = reports; }
+        private final ReportViews views;
+        public Retailer(ReportService reports, ReportViews views) { this.reports = reports; this.views = views; }
+
+        @GetMapping("/overview")
+        public List<ReportViews.Headline> overview(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                   @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            return views.overview(from, to, AuthUser.current().requireRetailer(), TOPICS);
+        }
+
+        @GetMapping("/view/{topic}")
+        public ReportViews.View view(@PathVariable String topic, @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                     @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+            if (!TOPICS.contains(topic)) throw com.edids.common.ApiException.notFound("Report " + topic);
+            return views.view(topic, from, to, AuthUser.current().requireRetailer());
+        }
 
         @GetMapping("/{type}")
         public List<Map<String, Object>> report(@PathVariable String type,

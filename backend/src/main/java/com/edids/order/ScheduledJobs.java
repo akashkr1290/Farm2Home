@@ -1,5 +1,6 @@
 package com.edids.order;
 
+import com.edids.catalog.BaseUnit;
 import com.edids.common.SettingsService;
 import com.edids.inventory.InventoryService;
 import com.edids.notification.NotificationService;
@@ -39,7 +40,7 @@ public class ScheduledJobs {
             String code = db.sql("SELECT batch_code FROM egg_batches WHERE id = ?").param(id).query(String.class).single();
             notify.toOwners("BATCH_EXPIRED", "Batch expired", code + " reached best-before and was blocked.", "BATCH", id);
             db.sql("SELECT DISTINCT retailer_id FROM retailer_inventory WHERE batch_id = ? AND on_hand_qty > 0").param(id).query(Long.class).list()
-                    .forEach(r -> notify.toRetailer(r, "BATCH_EXPIRED", "Expired eggs", "Batch " + code + " expired. Keep these eggs aside.", "BATCH", id));
+                    .forEach(r -> notify.toRetailer(r, "BATCH_EXPIRED", "Expired stock", "Batch " + code + " expired. Keep it aside.", "BATCH", id));
             // OD-14: reserved eggs on an expired batch need a decision
             db.sql("""
                     SELECT DISTINCT o.id FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN order_item_batches oib ON oib.order_item_id = oi.id
@@ -54,20 +55,20 @@ public class ScheduledJobs {
     /** FR-034: low stock per shop and farm, near-expiry; each alert at most once per 12 hours. */
     @Scheduled(fixedDelayString = "${edids.jobs.low-stock-ms:1800000}", initialDelay = 60000)
     public void lowStock() {
-        record Low(long retailerId, String shopName, long productId, String productName, int available, int threshold) {}
+        record Low(long retailerId, String shopName, long productId, String productName, int available, int threshold, BaseUnit baseUnit) {}
         db.sql("""
                 SELECT r.id AS retailer_id, r.shop_name, p.id AS product_id, p.name AS product_name,
                        COALESCE(SUM(IF(b.status='ACTIVE' AND b.best_before_date > CURDATE(), ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty, 0)),0) AS available,
-                       p.low_stock_threshold AS threshold
+                       p.low_stock_threshold AS threshold, p.base_unit
                 FROM retailers r CROSS JOIN products p
                 LEFT JOIN retailer_inventory ri ON ri.retailer_id = r.id AND ri.product_id = p.id
                 LEFT JOIN egg_batches b ON b.id = ri.batch_id
                 WHERE r.status = 'ACTIVE' AND p.status = 'ACTIVE'
-                GROUP BY r.id, r.shop_name, p.id, p.name, p.low_stock_threshold
-                HAVING available < threshold""").query(Low.class).list().forEach(l -> {
+                GROUP BY r.id, r.shop_name, p.id, p.name, p.low_stock_threshold, p.base_unit
+                HAVING available < threshold AND (p.base_unit = 'EGG' OR COUNT(ri.id) > 0)""").query(Low.class).list().forEach(l -> {
             long ref = l.retailerId() * 100_000 + l.productId();
             if (notify.recentlySent("LOW_STOCK", "RETAILER_PRODUCT", ref, 12)) return;
-            String msg = l.productName() + ": only " + l.available() + " eggs left at " + l.shopName();
+            String msg = l.productName() + ": only " + l.baseUnit().text(l.available()) + " left at " + l.shopName();
             notify.toOwners("LOW_STOCK", "Low stock", msg, "RETAILER_PRODUCT", ref);
             notify.toRetailer(l.retailerId(), "LOW_STOCK", "Low stock", msg, "RETAILER_PRODUCT", ref);
         });

@@ -332,30 +332,42 @@ class SoftAction extends StatelessWidget {
 
 /// Number with a label, for summary rows.
 class SoftStat extends StatelessWidget {
-  const SoftStat(this.value, this.label, {super.key});
+  const SoftStat(this.value, this.label, {super.key, this.icon, this.onTap});
   final String value;
   final String label;
+  final IconData? icon;
+
+  /// Opens the details behind the number.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) => Card(
     margin: const EdgeInsets.all(7),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          FittedBox(
-            child: Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, height: 1.2, color: SoftColors.muted),
-          ),
-        ],
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) Icon(icon, size: 20, color: SoftColors.goldDark),
+            FittedBox(
+              child: Text(value, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+            ),
+            const SizedBox(height: 2),
+            Text.rich(
+              TextSpan(
+                text: label,
+                children: [if (onTap != null) const TextSpan(text: ' ›')],
+              ),
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, height: 1.2, color: SoftColors.muted),
+            ),
+          ],
+        ),
       ),
     ),
   );

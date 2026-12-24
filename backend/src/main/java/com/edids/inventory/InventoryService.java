@@ -1,5 +1,6 @@
 package com.edids.inventory;
 
+import com.edids.catalog.BaseUnit;
 import com.edids.common.ApiException;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,7 +28,7 @@ public class InventoryService {
 
     // ------------------------------------------------------------------ DTOs
     public record BatchReq(@NotNull Long productId,
-                           @NotNull @Positive @Max(1_000_000) Integer quantity,
+                           @NotNull @Positive @Max(50_000_000) Integer quantity,
                            @NotNull LocalDate collectionDate,
                            LocalDate packingDate,
                            @NotNull LocalDate bestBeforeDate,
@@ -35,7 +36,7 @@ public class InventoryService {
 
     public record Batch(long id, String batchCode, long productId, String productName, LocalDate collectionDate,
                         LocalDate packingDate, LocalDate bestBeforeDate, int initialQty, String status,
-                        int farmOnHand, int farmBlocked, int farmInTransit) {}
+                        int farmOnHand, int farmBlocked, int farmInTransit, BaseUnit baseUnit) {}
 
     public record FarmRow(long id, long batchId, long productId, int onHandQty, int blockedQty, int inTransitQty) {
         int available() { return onHandQty - blockedQty; }
@@ -52,6 +53,11 @@ public class InventoryService {
     public record Ref(String type, Long id) {
         public static Ref of(String type, long id) { return new Ref(type, id); }
         public static final Ref NONE = new Ref(null, null);
+    }
+
+    /** "30 eggs", or "1.5 kg" for an item sold by weight. */
+    public String qtyText(long productId, int qty) {
+        return db.sql("SELECT base_unit FROM products WHERE id = ?").param(productId).query(BaseUnit.class).single().text(qty);
     }
 
     // ------------------------------------------------------------------ batches / farm
@@ -96,7 +102,7 @@ public class InventoryService {
     static final String BATCH_SQL = """
             SELECT b.id, b.batch_code, b.product_id, p.name AS product_name, b.collection_date, b.packing_date,
                    b.best_before_date, b.initial_qty, b.status,
-                   f.on_hand_qty AS farm_on_hand, f.blocked_qty AS farm_blocked, f.in_transit_qty AS farm_in_transit
+                   f.on_hand_qty AS farm_on_hand, f.blocked_qty AS farm_blocked, f.in_transit_qty AS farm_in_transit, p.base_unit
             FROM egg_batches b JOIN products p ON p.id = b.product_id JOIN farm_inventory f ON f.batch_id = b.id""";
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -261,11 +267,21 @@ public class InventoryService {
         }
     }
 
+    /** A wrong counter sale: the eggs go back to the batches they came from. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void takeBack(List<Allocation> allocs, Ref ref, String reason, Long userId) {
+        for (Allocation a : sorted(allocs)) {
+            ShopRow r = lockShopById(a.retailerInventoryId());
+            db.sql("UPDATE retailer_inventory SET on_hand_qty = on_hand_qty + ?, version = version + 1 WHERE id = ?").params(a.qty(), r.id()).update();
+            ledgerShop("SALE_RETURN", lockShopById(r.id()), a.qty(), ref, reason, userId);
+        }
+    }
+
     /** Free eggs for a solved complaint: they leave the shop as wastage, oldest batch first. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void giveReplacement(long retailerId, long productId, int qty, Ref ref, String reason, long userId) {
         List<Allocation> allocs = reserve(retailerId, productId, qty, ref, userId);
-        if (allocs == null) throw ApiException.conflict("INSUFFICIENT_STOCK", "The shop does not have " + qty + " free eggs of this variety");
+        if (allocs == null) throw ApiException.conflict("INSUFFICIENT_STOCK", "The shop does not have " + qtyText(productId, qty) + " of this item");
         writeOff(allocs, ref, reason, userId);
     }
 
@@ -299,7 +315,7 @@ public class InventoryService {
         } else {
             ShopRow s = lockShop(requireRetailer(r), r.batchId());
             if (s.available() < r.qty()) throw ApiException.conflict("INSUFFICIENT_STOCK",
-                    "Only " + s.available() + " unreserved eggs can be blocked; reserved eggs belong to open orders");
+                    "Only " + qtyText(s.productId(), s.available()) + " can be blocked; the rest belongs to open orders");
             db.sql("UPDATE retailer_inventory SET blocked_qty = blocked_qty + ?, version = version + 1 WHERE id = ?").params(r.qty(), s.id()).update();
             ledgerShop("BLOCK", lockShopById(s.id()), r.qty(), Ref.NONE, r.reason(), userId);
         }
@@ -312,12 +328,12 @@ public class InventoryService {
         if (!"OK".equals(bs)) throw ApiException.conflict("BATCH_EXPIRED", "Expired stock cannot be unblocked");
         if ("FARM".equals(r.locationType())) {
             FarmRow f = lockFarm(r.batchId());
-            if (f.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + f.blockedQty() + " eggs are blocked");
+            if (f.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + qtyText(f.productId(), f.blockedQty()) + " blocked");
             db.sql("UPDATE farm_inventory SET blocked_qty = blocked_qty - ?, version = version + 1 WHERE id = ?").params(r.qty(), f.id()).update();
             ledgerFarm("UNBLOCK", lockFarm(r.batchId()), r.qty(), Ref.NONE, r.reason(), userId);
         } else {
             ShopRow s = lockShop(requireRetailer(r), r.batchId());
-            if (s.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + s.blockedQty() + " eggs are blocked");
+            if (s.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + qtyText(s.productId(), s.blockedQty()) + " blocked");
             db.sql("UPDATE retailer_inventory SET blocked_qty = blocked_qty - ?, version = version + 1 WHERE id = ?").params(r.qty(), s.id()).update();
             ledgerShop("UNBLOCK", lockShopById(s.id()), r.qty(), Ref.NONE, r.reason(), userId);
         }
@@ -328,13 +344,13 @@ public class InventoryService {
     public void writeOffBlocked(StockChangeReq r, long userId) {
         if ("FARM".equals(r.locationType())) {
             FarmRow f = lockFarm(r.batchId());
-            if (f.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + f.blockedQty() + " eggs are blocked");
+            if (f.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + qtyText(f.productId(), f.blockedQty()) + " blocked");
             db.sql("UPDATE farm_inventory SET blocked_qty = blocked_qty - ?, on_hand_qty = on_hand_qty - ?, version = version + 1 WHERE id = ?")
                     .params(r.qty(), r.qty(), f.id()).update();
             ledgerFarm("WRITE_OFF", lockFarm(r.batchId()), r.qty(), Ref.NONE, r.reason(), userId);
         } else {
             ShopRow s = lockShop(requireRetailer(r), r.batchId());
-            if (s.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + s.blockedQty() + " eggs are blocked");
+            if (s.blockedQty() < r.qty()) throw ApiException.conflict("INVALID_QTY", "Only " + qtyText(s.productId(), s.blockedQty()) + " blocked");
             db.sql("UPDATE retailer_inventory SET blocked_qty = blocked_qty - ?, on_hand_qty = on_hand_qty - ?, version = version + 1 WHERE id = ?")
                     .params(r.qty(), r.qty(), s.id()).update();
             ledgerShop("WRITE_OFF", lockShopById(s.id()), r.qty(), Ref.NONE, r.reason(), userId);
@@ -365,7 +381,7 @@ public class InventoryService {
                         .params(rid, r.batchId(), pid, bb).update();
             }
             ShopRow s = lockShop(rid, r.batchId());
-            if (r.delta() < 0 && s.available() < q) throw ApiException.conflict("INSUFFICIENT_STOCK", "Only " + s.available() + " unreserved eggs");
+            if (r.delta() < 0 && s.available() < q) throw ApiException.conflict("INSUFFICIENT_STOCK", "Only " + qtyText(s.productId(), s.available()) + " free");
             db.sql("UPDATE retailer_inventory SET on_hand_qty = on_hand_qty + ?, version = version + 1 WHERE id = ?").params(r.delta(), s.id()).update();
             ledgerShop(type, lockShopById(s.id()), q, Ref.NONE, r.reason(), userId);
         }
@@ -377,7 +393,7 @@ public class InventoryService {
     @Transactional
     public void wastage(long retailerId, WastageReq r, long userId) {
         ShopRow s = lockShop(retailerId, r.batchId());
-        if (s.available() < r.qty()) throw ApiException.conflict("INSUFFICIENT_STOCK", "Only " + s.available() + " unreserved eggs");
+        if (s.available() < r.qty()) throw ApiException.conflict("INSUFFICIENT_STOCK", "Only " + qtyText(s.productId(), s.available()) + " free");
         db.sql("UPDATE retailer_inventory SET on_hand_qty = on_hand_qty - ?, version = version + 1 WHERE id = ?").params(r.qty(), s.id()).update();
         ledgerShop("WASTAGE", lockShopById(s.id()), r.qty(), Ref.NONE, r.reason(), userId);
     }
@@ -444,9 +460,9 @@ public class InventoryService {
         return r.retailerId();
     }
 
-    public static ApiException insufficient(String where, long productId, int requested, int available) {
+    public ApiException insufficient(String where, long productId, int requested, int available) {
         return new ApiException(org.springframework.http.HttpStatus.CONFLICT, "INSUFFICIENT_STOCK",
-                "Only " + available + " eggs available at " + where,
+                "Only " + qtyText(productId, available) + " available at " + where,
                 List.of(Map.of("productId", productId, "requested", requested, "available", available)));
     }
 }

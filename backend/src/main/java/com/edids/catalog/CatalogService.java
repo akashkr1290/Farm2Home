@@ -27,7 +27,7 @@ public class CatalogService {
     /** The main size (saleUnit, unitSize, currentPrice) is one of the sizes; shops ask the farm for eggs in it. */
     public record Product(long id, String name, String nameHi, String description, String saleUnit, int unitSize,
                           BigDecimal currentPrice, String imageUrl, int lowStockThreshold, int nearExpiryDays, String status,
-                          List<ProductSize> sizes) {}
+                          BaseUnit baseUnit, List<ProductSize> sizes) {}
 
     /** One way a variety is sold, for example a tray of 30 eggs, with its own price. */
     public record ProductSize(String saleUnit, int unitSize, BigDecimal price) {}
@@ -41,16 +41,23 @@ public class CatalogService {
                              @Size(max = 500) String description,
                              @Pattern(regexp = UNITS) String saleUnit,
                              @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price,
-                             @Size(max = 4) List<@Valid @NotNull SizeReq> sizes,
+                             @Size(max = 6) List<@Valid @NotNull SizeReq> sizes,
                              @PositiveOrZero Integer lowStockThreshold,
                              @Min(0) @Max(60) Integer nearExpiryDays,
                              @Pattern(regexp = "ACTIVE|INACTIVE") String status) {}
 
     public record PriceReq(@NotNull @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price) {}
 
-    public static final String UNITS = "PIECE|PACK_6|PACK_12|TRAY_30";
-    static final Map<String, Integer> UNIT_SIZE = Map.of("PIECE", 1, "PACK_6", 6, "PACK_12", 12, "TRAY_30", 30);
-    static final String COLS = "id, name, name_hi, description, sale_unit, unit_size, current_price, image_url, low_stock_threshold, near_expiry_days, status";
+    public static final String UNITS = "PIECE|PACK_6|PACK_12|TRAY_30|PCS_1|PCS_6|PCS_12|G_100|G_250|G_500|KG_1|KG_2|KG_5|ML_250|ML_500|L_1|L_2|L_5";
+    /** SQL for " (tray of 30)" or " (5 kg)" after the name of an item; nothing for a single egg. */
+    public static String sizeSql(String column) {
+        return """
+                CASE %1$s WHEN 'PIECE' THEN '' WHEN 'PACK_6' THEN ' (pack of 6)' WHEN 'PACK_12' THEN ' (pack of 12)' WHEN 'TRAY_30' THEN ' (tray of 30)'
+                ELSE CONCAT(' (', SUBSTRING_INDEX(%1$s, '_', -1), CASE SUBSTRING_INDEX(%1$s, '_', 1) WHEN 'PCS' THEN ' pc' WHEN 'G' THEN ' g'
+                    WHEN 'KG' THEN ' kg' WHEN 'ML' THEN ' ml' ELSE ' litre' END, ')') END""".formatted(column);
+    }
+
+    static final String COLS = "id, name, name_hi, description, sale_unit, unit_size, current_price, image_url, low_stock_threshold, near_expiry_days, status, base_unit";
 
     public List<Product> list(boolean activeOnly) {
         Map<Long, List<ProductSize>> sizes = sizes(null);
@@ -68,7 +75,7 @@ public class CatalogService {
         long id = rs.getLong("id");
         return new Product(id, rs.getString("name"), rs.getString("name_hi"), rs.getString("description"), rs.getString("sale_unit"),
                 rs.getInt("unit_size"), rs.getBigDecimal("current_price"), rs.getString("image_url"), rs.getInt("low_stock_threshold"),
-                rs.getInt("near_expiry_days"), rs.getString("status"), sizes.getOrDefault(id, List.of()));
+                rs.getInt("near_expiry_days"), rs.getString("status"), BaseUnit.valueOf(rs.getString("base_unit")), sizes.getOrDefault(id, List.of()));
     }
 
     /** Sizes on sale by product, smallest first; of one product or, with null, of all. */
@@ -88,11 +95,11 @@ public class CatalogService {
         var kh = new GeneratedKeyHolder();
         db.sql("""
                 INSERT INTO products (name, name_hi, description, sale_unit, unit_size, current_price,
-                                      low_stock_threshold, near_expiry_days, status)
-                VALUES (?,?,?,?,?,?,?,?,?)""")
-                .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main),
-                        r.lowStockThreshold() == null ? 60 : r.lowStockThreshold(),
-                        r.nearExpiryDays() == null ? 3 : r.nearExpiryDays(), r.status() == null ? "ACTIVE" : r.status())
+                                      low_stock_threshold, near_expiry_days, status, base_unit)
+                VALUES (?,?,?,?,?,?,?,?,?,?)""")
+                .params(r.name().trim(), r.nameHi(), r.description(), main, BaseUnit.size(main), prices.get(main),
+                        r.lowStockThreshold() == null ? BaseUnit.of(main).lowStock() : r.lowStockThreshold(),
+                        r.nearExpiryDays() == null ? 3 : r.nearExpiryDays(), r.status() == null ? "ACTIVE" : r.status(), BaseUnit.of(main).name())
                 .update(kh);
         long id = kh.getKey().longValue();
         savePrices(id, List.of(), prices, userId);
@@ -109,7 +116,7 @@ public class CatalogService {
         db.sql("""
                 UPDATE products SET name=?, name_hi=?, description=?, sale_unit=?, unit_size=?, current_price=?,
                        low_stock_threshold=?, near_expiry_days=?, status=? WHERE id=?""")
-                .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main),
+                .params(r.name().trim(), r.nameHi(), r.description(), main, BaseUnit.size(main), prices.get(main),
                         r.lowStockThreshold() == null ? old.lowStockThreshold() : r.lowStockThreshold(),
                         r.nearExpiryDays() == null ? old.nearExpiryDays() : r.nearExpiryDays(),
                         r.status() == null ? old.status() : r.status(), id)
@@ -151,6 +158,14 @@ public class CatalogService {
 
     /** Price of every size that will be on sale after this request. */
     private static Map<String, BigDecimal> prices(ProductReq r, Product old) {
+        Map<String, BigDecimal> m = allPrices(r, old);
+        if (m.keySet().stream().map(BaseUnit::of).distinct().count() > 1) throw ApiException.badRequest("Use only one kind of size for an item");
+        if (old != null && BaseUnit.of(m.keySet().iterator().next()) != old.baseUnit())
+            throw ApiException.badRequest("How this item is measured cannot be changed. Add a new item instead.");
+        return m;
+    }
+
+    private static Map<String, BigDecimal> allPrices(ProductReq r, Product old) {
         Map<String, BigDecimal> m = new LinkedHashMap<>();
         if (r.sizes() != null) {
             if (r.sizes().isEmpty()) throw ApiException.badRequest("Choose at least one size");
@@ -170,7 +185,7 @@ public class CatalogService {
 
     /** The wanted main size while it is on sale, else the largest one. */
     private static String mainUnit(Map<String, BigDecimal> prices, String wanted) {
-        return prices.containsKey(wanted) ? wanted : Collections.max(prices.keySet(), Comparator.comparing(UNIT_SIZE::get));
+        return prices.containsKey(wanted) ? wanted : Collections.max(prices.keySet(), Comparator.comparing(BaseUnit::size));
     }
 
     private static Map<String, BigDecimal> byUnit(List<ProductSize> sizes) {
@@ -191,7 +206,7 @@ public class CatalogService {
             if (before != null && before.compareTo(price) == 0) return;
             db.sql("""
                     INSERT INTO product_sizes (product_id, sale_unit, unit_size, price) VALUES (?,?,?,?)
-                    ON DUPLICATE KEY UPDATE price = VALUES(price)""").params(id, unit, UNIT_SIZE.get(unit), price).update();
+                    ON DUPLICATE KEY UPDATE price = VALUES(price)""").params(id, unit, BaseUnit.size(unit), price).update();
             db.sql("INSERT INTO product_prices (product_id, sale_unit, price, effective_from, created_by) VALUES (?,?,?,?,?)")
                     .params(id, unit, price, now, userId).update();
             if (before != null)

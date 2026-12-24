@@ -1,5 +1,6 @@
 package com.edids.inventory;
 
+import com.edids.catalog.BaseUnit;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
@@ -16,48 +17,69 @@ public class InventoryQueries {
 
     public List<Map<String, Object>> farmSummary() {
         return db.sql("""
-                SELECT p.id AS productId, p.name AS productName,
+                SELECT p.id AS productId, p.name AS productName, p.base_unit AS baseUnit,
                        COALESCE(SUM(f.on_hand_qty),0) AS onHand, COALESCE(SUM(f.blocked_qty),0) AS blocked,
                        COALESCE(SUM(CASE WHEN b.status='ACTIVE' AND b.best_before_date > CURDATE() THEN f.on_hand_qty - f.blocked_qty ELSE 0 END),0) AS available,
                        COALESCE(SUM(f.in_transit_qty),0) AS inTransit
                 FROM products p LEFT JOIN farm_inventory f ON f.product_id = p.id LEFT JOIN egg_batches b ON b.id = f.batch_id
-                GROUP BY p.id, p.name ORDER BY p.name""").query().listOfRows();
+                GROUP BY p.id ORDER BY p.name""").query().listOfRows();
     }
 
     public record ShopBatch(long batchId, String batchCode, long productId, String productName, LocalDate collectionDate,
-                            LocalDate bestBeforeDate, String batchStatus, int onHand, int reserved, int blocked, int available) {}
+                            LocalDate bestBeforeDate, String batchStatus, int onHand, int reserved, int blocked, int available, BaseUnit baseUnit) {}
 
     public List<ShopBatch> shopBatches(long retailerId) {
         return db.sql("""
                 SELECT b.id AS batch_id, b.batch_code, p.id AS product_id, p.name AS product_name, b.collection_date, b.best_before_date,
                        b.status AS batch_status, ri.on_hand_qty AS on_hand, ri.reserved_qty AS reserved, ri.blocked_qty AS blocked,
-                       IF(b.status='ACTIVE' AND b.best_before_date > CURDATE(), ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty, 0) AS available
+                       IF(b.status='ACTIVE' AND b.best_before_date > CURDATE(), ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty, 0) AS available, p.base_unit
                 FROM retailer_inventory ri JOIN egg_batches b ON b.id = ri.batch_id JOIN products p ON p.id = ri.product_id
                 WHERE ri.retailer_id = ? AND ri.on_hand_qty > 0
                 ORDER BY p.name, b.best_before_date""").param(retailerId).query(ShopBatch.class).list();
     }
 
-    /** Retailers x products matrix of available eggs (owner screen A6). */
-    public List<Map<String, Object>> retailerMatrix() {
+    /** {@code low}: an active shop has less of this item than its warning level. {@code bestBefore} is of the batch sold first. */
+    public record StockRow(long retailerId, String code, String shopName, long productId, String productName, String nameHi, String imageUrl,
+                           BaseUnit baseUnit, int onHand, int reserved, int blocked, int available, LocalDate bestBefore, boolean low) {}
+
+    /** Retailers x products matrix of available stock (owner screen A6). Other items count as low only in shops that have had them. */
+    public List<StockRow> retailerMatrix() {
         return db.sql("""
-                SELECT r.id AS retailerId, r.code, r.shop_name AS shopName, p.id AS productId, p.name AS productName,
-                       COALESCE(SUM(ri.on_hand_qty),0) AS onHand, COALESCE(SUM(ri.reserved_qty),0) AS reserved,
-                       COALESCE(SUM(ri.blocked_qty),0) AS blocked,
-                       COALESCE(SUM(IF(b.status='ACTIVE' AND b.best_before_date > CURDATE(), ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty, 0)),0) AS available
-                FROM retailers r CROSS JOIN products p
-                LEFT JOIN retailer_inventory ri ON ri.retailer_id = r.id AND ri.product_id = p.id
-                LEFT JOIN egg_batches b ON b.id = ri.batch_id
-                WHERE p.status = 'ACTIVE'
-                GROUP BY r.id, r.code, r.shop_name, p.id, p.name ORDER BY r.code, p.name""").query().listOfRows();
+                SELECT x.*, x.active AND x.available < x.threshold AND (x.base_unit = 'EGG' OR x.batches > 0) AS low FROM (
+                    SELECT r.id AS retailer_id, r.code, r.shop_name, r.status = 'ACTIVE' AS active, p.id AS product_id, p.name AS product_name, p.name_hi,
+                           p.image_url, p.base_unit, p.low_stock_threshold AS threshold, COUNT(ri.id) AS batches,
+                           COALESCE(SUM(ri.on_hand_qty),0) AS on_hand, COALESCE(SUM(ri.reserved_qty),0) AS reserved,
+                           COALESCE(SUM(ri.blocked_qty),0) AS blocked,
+                           COALESCE(SUM(IF(b.status='ACTIVE' AND b.best_before_date > CURDATE(), ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty, 0)),0) AS available,
+                           MIN(IF(b.status='ACTIVE' AND b.best_before_date > CURDATE() AND ri.on_hand_qty > ri.reserved_qty + ri.blocked_qty, b.best_before_date, NULL)) AS best_before
+                    FROM retailers r CROSS JOIN products p
+                    LEFT JOIN retailer_inventory ri ON ri.retailer_id = r.id AND ri.product_id = p.id
+                    LEFT JOIN egg_batches b ON b.id = ri.batch_id
+                    WHERE p.status = 'ACTIVE' GROUP BY r.id, p.id) x
+                ORDER BY x.code, x.product_name""").query(StockRow.class).list();
+    }
+
+    public record ShopBatchRow(long retailerId, String shopName, String batchCode, String productName, String nameHi, BaseUnit baseUnit,
+                               LocalDate bestBefore, int available) {}
+
+    /** Sellable stock of all shops by batch, oldest date first. */
+    public List<ShopBatchRow> shopBatchesByDate() {
+        return db.sql("""
+                SELECT r.id AS retailer_id, r.shop_name, b.batch_code, p.name AS product_name, p.name_hi, p.base_unit, b.best_before_date AS best_before,
+                       ri.on_hand_qty - ri.reserved_qty - ri.blocked_qty AS available
+                FROM retailer_inventory ri JOIN egg_batches b ON b.id = ri.batch_id JOIN products p ON p.id = ri.product_id
+                JOIN retailers r ON r.id = ri.retailer_id
+                WHERE b.status = 'ACTIVE' AND b.best_before_date > CURDATE() AND ri.on_hand_qty > ri.reserved_qty + ri.blocked_qty
+                ORDER BY b.best_before_date, p.name, r.shop_name""").query(ShopBatchRow.class).list();
     }
 
     public List<Map<String, Object>> ledger(String type, Long retailerId, Long batchId, int limit, int offset) {
         return db.sql("""
                 SELECT st.id, st.txn_type AS type, st.location_type AS location, st.retailer_id AS retailerId, st.batch_id AS batchId,
-                       st.product_id AS productId, st.qty, st.on_hand_after AS onHandAfter, st.reserved_after AS reservedAfter,
+                       st.product_id AS productId, p.name AS productName, p.base_unit AS baseUnit, st.qty, st.on_hand_after AS onHandAfter, st.reserved_after AS reservedAfter,
                        st.blocked_after AS blockedAfter, st.ref_type AS refType, st.ref_id AS refId, st.reason,
                        st.created_by AS createdBy, st.created_at AS createdAt
-                FROM stock_transactions st
+                FROM stock_transactions st JOIN products p ON p.id = st.product_id
                 WHERE (:t IS NULL OR st.txn_type = :t) AND (:r IS NULL OR st.retailer_id = :r) AND (:b IS NULL OR st.batch_id = :b)
                 ORDER BY st.id DESC LIMIT :l OFFSET :o""")
                 .param("t", type).param("r", retailerId).param("b", batchId).param("l", limit).param("o", offset)

@@ -48,7 +48,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 child: ListTile(
                   leading: ClipRRect(
                     borderRadius: BorderRadius.circular(12),
-                    child: SizedBox.square(dimension: 48, child: ItemPicture(p.name, p.imageUrl)),
+                    child: SizedBox.square(
+                      dimension: 48,
+                      child: ItemPicture(p.name, p.imageUrl, egg: p.baseUnit == 'EGG'),
+                    ),
                   ),
                   title: Text(p.localName(context.isHindi)),
                   subtitle: Text(
@@ -86,24 +89,25 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       u: TextEditingController(text: p?.sizes.where((s) => s.saleUnit == u).firstOrNull?.price.toStringAsFixed(2)),
   };
   late final Set<String> _sold = {...?p?.sizes.map((s) => s.saleUnit)};
-  late final _low = TextEditingController(text: '${p?.lowStockThreshold ?? 60}');
+  late String _base = p?.baseUnit ?? 'EGG';
+  late final _low = TextEditingController(text: qtyInput(p?.lowStockThreshold ?? 60, _base));
   late final _expiry = TextEditingController(text: '${p?.nearExpiryDays ?? 3}');
   late bool _active = p?.active ?? true;
   bool _saving = false;
 
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
-    if (_sold.isEmpty) return showSnack(context, context.tr('prod.sizeNeeded'));
+    if (!baseUnits[_base]!.keys.any(_sold.contains)) return showSnack(context, context.tr('prod.sizeNeeded'));
     setState(() => _saving = true);
     final body = {
       'name': _name.text.trim(),
       'nameHi': trimOrNull(_nameHi),
       'description': trimOrNull(_desc),
       'sizes': [
-        for (final u in saleUnits.keys)
+        for (final u in baseUnits[_base]!.keys)
           if (_sold.contains(u)) {'saleUnit': u, 'price': double.parse(_prices[u]!.text.trim())},
       ],
-      'lowStockThreshold': int.parse(_low.text.trim()),
+      'lowStockThreshold': parseQty(_low.text, _base),
       'nearExpiryDays': int.parse(_expiry.text.trim()),
       'status': _active ? 'ACTIVE' : 'INACTIVE',
     };
@@ -172,13 +176,42 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
             validator: (v) => v.length < 2 ? context.tr('required') : null,
           ),
           Field(_nameHi, 'prod.nameHi', maxLength: 60),
+          if (p == null) ...[
+            Text(context.tr('prod.soldAs'), style: Theme.of(context).textTheme.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final b in baseUnits.keys)
+                  ChoiceChip(
+                    label: Text(context.tr('base.$b')),
+                    selected: _base == b,
+                    onSelected: (_) => setState(() {
+                      _base = b;
+                      _low.text = switch (b) {
+                        'EGG' => '60',
+                        'PIECE' => '10',
+                        _ => '5',
+                      };
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
           Text(context.tr('prod.sizes'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          for (final u in saleUnits.keys) _sizeRow(u),
+          for (final u in baseUnits[_base]!.keys) _sizeRow(u),
           Text(context.tr('prod.sizesHint'), style: Theme.of(context).textTheme.bodySmall),
           if (p != null) Text(context.tr('prod.priceNote'), style: Theme.of(context).textTheme.bodySmall),
           const SizedBox(height: 8),
-          Field(_low, 'prod.lowStock', required: true, number: true),
+          QtyField(
+            _low,
+            _base,
+            label: '${context.tr('prod.lowStock')} (${context.tr('base.$_base')})',
+            validator: (v) => parseQty(v ?? '', _base) == null ? context.tr('required') : null,
+          ),
+          const SizedBox(height: 12),
           Field(
             _expiry,
             'prod.nearExpiry',

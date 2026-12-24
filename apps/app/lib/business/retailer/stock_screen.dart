@@ -1,6 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../common/form_fields.dart';
 import '../owner/stock_screen.dart';
 import 'batch_requests_screen.dart';
 
@@ -22,7 +23,7 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) {
-          final q = int.tryParse(qty.text) ?? 0;
+          final q = parseQty(qty.text, b.baseUnit) ?? 0;
           final valid = q > 0 && q <= b.available && reason.text.trim().isNotEmpty;
           return AlertDialog(
             title: Text(context.tr('rt.wastage')),
@@ -30,14 +31,11 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text('${b.productName} · ${b.batchCode}'),
-                TextField(
-                  controller: qty,
+                QtyField(
+                  qty,
+                  b.baseUnit,
                   autofocus: true,
-                  keyboardType: TextInputType.number,
-                  decoration: InputDecoration(
-                    labelText: context.tr('stock.eggsQty'),
-                    helperText: context.tr('disp.max', {'n': b.available}),
-                  ),
+                  helper: context.tr('rt.max', {'n': qtyText(context, b.available, b.baseUnit)}),
                   onChanged: (_) => set(() {}),
                 ),
                 TextField(
@@ -61,7 +59,7 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
       context,
       () => context.api.post(
         '/retailer/inventory/wastage',
-        body: {'batchId': b.batchId, 'qty': int.parse(qty.text), 'reason': reason.text.trim()},
+        body: {'batchId': b.batchId, 'qty': parseQty(qty.text, b.baseUnit), 'reason': reason.text.trim()},
       ),
     );
     if (done && mounted) {
@@ -84,9 +82,10 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
       isEmpty: (l) => l.isEmpty,
       emptyText: context.tr('rt.noStock'),
       builder: (context, list) {
-        final byProduct = <String, int>{};
+        final byProduct = <(String, String), int>{};
         for (final b in list) {
-          byProduct[b.productName] = (byProduct[b.productName] ?? 0) + b.available;
+          final key = (b.productName, b.baseUnit);
+          byProduct[key] = (byProduct[key] ?? 0) + b.available;
         }
         return ListView(
           padding: const EdgeInsets.only(bottom: 88),
@@ -97,7 +96,8 @@ class _RetailerStockScreenState extends State<RetailerStockScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    for (final e in byProduct.entries) InfoRow(e.key, context.tr('eggs', {'n': e.value}), bold: true),
+                    for (final e in byProduct.entries)
+                      InfoRow(e.key.$1, qtyText(context, e.value, e.key.$2), bold: true),
                   ],
                 ),
               ),

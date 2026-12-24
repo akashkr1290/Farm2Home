@@ -6,10 +6,23 @@ String unitsText(BuildContext context, int units, String saleUnit) => '$units ×
 
 /// - 2 + buttons; a tap on the number opens a keypad for large quantities.
 class UnitStepper extends StatelessWidget {
-  const UnitStepper({super.key, required this.value, required this.onChanged, this.max = 10000});
+  const UnitStepper({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.max = 10000,
+    this.step = 1,
+    this.text,
+  });
   final int value;
   final ValueChanged<int> onChanged;
   final int max;
+
+  /// More than 1 for weights, which are changed only with the buttons.
+  final int step;
+
+  /// How [value] is written.
+  final String? text;
 
   Future<void> _type(BuildContext context) async {
     final ctl = TextEditingController(text: value == 0 ? '' : '$value');
@@ -37,18 +50,24 @@ class UnitStepper extends StatelessWidget {
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(icon: const Icon(Icons.remove), onPressed: value <= 0 ? null : () => onChanged(value - 1)),
+        IconButton(
+          icon: const Icon(Icons.remove),
+          onPressed: value <= 0 ? null : () => onChanged(value - step < 0 ? 0 : value - step),
+        ),
         InkWell(
-          onTap: () => _type(context),
+          onTap: step > 1 ? null : () => _type(context),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minWidth: 36, minHeight: 44),
             child: Center(
               widthFactor: 1,
-              child: Text('$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              child: Text(text ?? '$value', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
             ),
           ),
         ),
-        IconButton(icon: const Icon(Icons.add), onPressed: value >= max ? null : () => onChanged(value + 1)),
+        IconButton(
+          icon: const Icon(Icons.add),
+          onPressed: value >= max ? null : () => onChanged(value + step > max ? max : value + step),
+        ),
       ],
     ),
   );

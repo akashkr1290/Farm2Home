@@ -1,5 +1,6 @@
 package com.edids.order;
 
+import com.edids.catalog.BaseUnit;
 import com.edids.catalog.CatalogService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
@@ -72,7 +73,7 @@ public final class OrderDtos {
     /** Every size is served from the same {@code availableEggs}; the fields of the main size are for older apps. */
     public record ProductAvailability(long productId, String name, String nameHi, String saleUnit, int unitSize, BigDecimal price,
                                       String imageUrl, int availableUnits, LocalDate collectionDate, LocalDate bestBeforeDate,
-                                      int availableEggs, List<CatalogService.ProductSize> sizes) {}
+                                      int availableEggs, List<CatalogService.ProductSize> sizes, BaseUnit baseUnit) {}
 
     public record Availability(boolean serviceable, Long retailerId, String shopName, Double distanceKm, String expectedDelivery,
                                BigDecimal minOrderValue, BigDecimal deliveryCharge, BigDecimal freeDeliveryAbove,

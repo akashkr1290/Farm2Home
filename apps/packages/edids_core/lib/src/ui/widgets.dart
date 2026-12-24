@@ -22,6 +22,18 @@ void showSnack(BuildContext context, String text) => ScaffoldMessenger.of(contex
 
 void showError(BuildContext context, Object e) => showSnack(context, errorText(context, e));
 
+/// "30 eggs", "4 pieces", "1.5 kg" or "750 ml".
+String qtyText(BuildContext context, int n, String baseUnit) => switch (baseUnit) {
+  'PIECE' => context.tr('pieces', {'n': n}),
+  'GRAM' || 'ML' => context.tr('${n != 0 && n.abs() < 1000 ? 'small' : 'large'}.$baseUnit', {
+    'n': n != 0 && n.abs() < 1000 ? n : bigQty(n),
+  }),
+  _ => context.tr('eggs', {'n': n}),
+};
+
+/// Grams as kilograms or millilitres as litres, without zeros at the end.
+String bigQty(int n) => (n / 1000).toStringAsFixed(3).replaceFirst(RegExp(r'\.?0+$'), '');
+
 /// Runs [action], shows a snackbar on error, returns null on failure.
 Future<T?> guard<T>(BuildContext context, Future<T> Function() action) async {
   try {

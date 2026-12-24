@@ -38,7 +38,10 @@ public class AdminInventoryController {
     public List<Map<String, Object>> farm() { return q.farmSummary(); }
 
     @GetMapping("/inventory/retailers")
-    public List<Map<String, Object>> retailers() { return q.retailerMatrix(); }
+    public List<InventoryQueries.StockRow> retailers() { return q.retailerMatrix(); }
+
+    @GetMapping("/inventory/shop-batches")
+    public List<InventoryQueries.ShopBatchRow> shopBatches() { return q.shopBatchesByDate(); }
 
     @GetMapping("/inventory/retailers/{retailerId}")
     public List<InventoryQueries.ShopBatch> retailer(@PathVariable long retailerId) { return q.shopBatches(retailerId); }

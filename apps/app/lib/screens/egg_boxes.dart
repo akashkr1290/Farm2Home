@@ -7,11 +7,16 @@ import 'package:material_ui/material_ui.dart';
 /// A box and the size heading it belongs under.
 typedef SizeBox = ({ProductSize size, Widget box});
 
-/// One heading per size (single egg, 6, 12, 30) with the boxes of its varieties; sizes without varieties are left out.
+/// One heading per egg size (single egg, 6, 12, 30) with the boxes of its varieties, then one for all other items.
+/// Headings without boxes are left out.
 List<Widget> eggSections(BuildContext context, List<SizeBox> boxes) => [
-  for (final unit in saleUnits.keys)
-    if (boxes.where((b) => b.size.saleUnit == unit).map((b) => b.box).toList() case final own when own.isNotEmpty)
-      _Section(context.tr('size.$unit'), own),
+  for (final unit in [...baseUnits['EGG']!.keys, null])
+    if (boxes
+            .where((b) => unit == null ? baseUnitOf(b.size.saleUnit) != 'EGG' : b.size.saleUnit == unit)
+            .map((b) => b.box)
+            .toList()
+        case final own when own.isNotEmpty)
+      _Section(context.tr(unit == null ? 'shop.otherItems' : 'size.$unit'), own),
 ];
 
 /// Up to four varieties in one row, more in two rows. Rows that do not fit are swiped sideways together.
@@ -98,6 +103,8 @@ class EggBox extends StatelessWidget {
     return width + 6 + (t.scale(13) + t.scale(15)) * 1.25 + 2;
   }
 
+  bool get _isEgg => baseUnitOf(size.saleUnit) == 'EGG';
+
   @override
   Widget build(BuildContext context) => InkWell(
     borderRadius: BorderRadius.circular(18),
@@ -112,7 +119,10 @@ class EggBox extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Opacity(opacity: soldOut ? 0.35 : 1, child: ItemPicture(name, imageUrl)),
+                Opacity(
+                  opacity: soldOut ? 0.35 : 1,
+                  child: ItemPicture(name, imageUrl, egg: _isEgg),
+                ),
                 if (soldOut)
                   Align(
                     alignment: Alignment.bottomCenter,
@@ -136,39 +146,56 @@ class EggBox extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _name),
-        Text(money(size.price), maxLines: 1, style: _price.copyWith(color: SoftColors.goldDark)),
+        Text.rich(
+          TextSpan(
+            text: money(size.price),
+            children: [
+              if (!_isEgg)
+                TextSpan(
+                  text: ' / ${context.tr('size.${size.saleUnit}')}',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: SoftColors.muted),
+                ),
+            ],
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: _price.copyWith(color: SoftColors.goldDark),
+        ),
       ],
     ),
   );
 }
 
-/// Picture chosen by the admin; a drawn egg while there is none or it cannot be loaded.
+/// Picture chosen by the admin; a drawn egg, or a basket for other items, while there is none or it cannot be loaded.
 class ItemPicture extends StatelessWidget {
-  const ItemPicture(this.name, this.url, {super.key});
+  const ItemPicture(this.name, this.url, {super.key, this.egg = true});
   final String name;
   final String? url;
+  final bool egg;
 
   @override
   Widget build(BuildContext context) {
-    final egg = ColoredBox(
+    final drawn = ColoredBox(
       color: SoftColors.goldTint,
       child: Center(
         child: FractionallySizedBox(
           heightFactor: 0.56,
-          child: AspectRatio(aspectRatio: 0.78, child: CustomPaint(painter: _EggPainter(eggColor(name)))),
+          child: egg
+              ? AspectRatio(aspectRatio: 0.78, child: CustomPaint(painter: _EggPainter(eggColor(name))))
+              : FittedBox(child: Icon(Icons.shopping_basket_outlined, color: SoftColors.goldDark)),
         ),
       ),
     );
     return url == null
-        ? egg
+        ? drawn
         : Image.network(
             '${AppConfig.apiBase}$url',
             fit: BoxFit.cover,
             cacheWidth: 400,
             excludeFromSemantics: true,
             gaplessPlayback: true,
-            errorBuilder: (_, _, _) => egg,
-            frameBuilder: (_, child, frame, _) => frame == null ? egg : child,
+            errorBuilder: (_, _, _) => drawn,
+            frameBuilder: (_, child, frame, _) => frame == null ? drawn : child,
           );
   }
 }

@@ -1,7 +1,18 @@
 import 'json.dart';
 
-/// Sale units and how many eggs each holds (CatalogService.UNIT_SIZE).
-const saleUnits = {'PIECE': 1, 'PACK_6': 6, 'PACK_12': 12, 'TRAY_30': 30};
+/// Sizes by the unit in which the stock is counted: eggs, pieces, grams or millilitres (BaseUnit of the backend).
+const baseUnits = {
+  'EGG': {'PIECE': 1, 'PACK_6': 6, 'PACK_12': 12, 'TRAY_30': 30},
+  'PIECE': {'PCS_1': 1, 'PCS_6': 6, 'PCS_12': 12},
+  'GRAM': {'G_100': 100, 'G_250': 250, 'G_500': 500, 'KG_1': 1000, 'KG_2': 2000, 'KG_5': 5000},
+  'ML': {'ML_250': 250, 'ML_500': 500, 'L_1': 1000, 'L_2': 2000, 'L_5': 5000},
+};
+
+/// All sizes and how many eggs, pieces, grams or millilitres each holds.
+final saleUnits = {for (final sizes in baseUnits.values) ...sizes};
+
+String baseUnitOf(String saleUnit) =>
+    baseUnits.entries.where((e) => e.value.containsKey(saleUnit)).firstOrNull?.key ?? 'EGG';
 
 /// One way a variety is sold, for example a tray of 30 eggs, with its own price.
 class ProductSize {
@@ -27,6 +38,7 @@ class Product {
     this.lowStockThreshold = 0,
     this.nearExpiryDays = 0,
     this.status = 'ACTIVE',
+    this.baseUnit = 'EGG',
     this.sizes = const [],
   });
 
@@ -41,6 +53,9 @@ class Product {
   final int lowStockThreshold;
   final int nearExpiryDays;
   final String status;
+
+  /// EGG, PIECE, GRAM or ML.
+  final String baseUnit;
 
   /// All sizes on sale, smallest first; the main size above is one of them.
   final List<ProductSize> sizes;
@@ -60,6 +75,7 @@ class Product {
     lowStockThreshold: asInt(j['lowStockThreshold']),
     nearExpiryDays: asInt(j['nearExpiryDays']),
     status: asStr(j['status']) ?? 'ACTIVE',
+    baseUnit: asStr(j['baseUnit']) ?? 'EGG',
     sizes: asList(j['sizes'], ProductSize.fromJson),
   );
 }

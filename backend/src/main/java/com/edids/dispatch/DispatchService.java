@@ -1,5 +1,6 @@
 package com.edids.dispatch;
 
+import com.edids.catalog.BaseUnit;
 import com.edids.common.ApiException;
 import com.edids.inventory.InventoryService;
 import com.edids.inventory.InventoryService.Ref;
@@ -16,6 +17,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.stream.Collectors;
 
 /** Farm-to-retailer stock dispatch and receipt (SRS 3.5, Figure 2). */
 @Service
@@ -30,7 +32,7 @@ public class DispatchService {
     }
 
     /** A line is either a product quantity (system picks FEFO batches) or a specific batch (owner override). */
-    public record Line(Long productId, Long batchId, @NotNull @Positive @Max(1_000_000) Integer qty) {}
+    public record Line(Long productId, Long batchId, @NotNull @Positive @Max(50_000_000) Integer qty) {}
 
     /** requestId: the accepted request of the shop that this dispatch answers, if any. */
     public record CreateReq(@NotNull Long retailerId, @NotEmpty @Size(max = 50) List<@Valid Line> lines,
@@ -44,7 +46,7 @@ public class DispatchService {
     public record ResolveLine(@NotNull Long itemId, @NotBlank @Pattern(regexp = "TRANSIT_LOSS|RETURNED_TO_FARM") String resolution) {}
 
     public record Item(long id, long batchId, String batchCode, long productId, String productName, LocalDate bestBeforeDate,
-                       int dispatchedQty, Integer receivedQty, Integer damagedQty, Integer shortQty, String discrepancyResolution) {}
+                       int dispatchedQty, Integer receivedQty, Integer damagedQty, Integer shortQty, String discrepancyResolution, BaseUnit baseUnit) {}
 
     public record Dispatch(long id, String dispatchNo, long retailerId, String shopName, String status, LocalDateTime dispatchedAt,
                            LocalDateTime receivedAt, String vehicleOrNote, String remarks, LocalDateTime createdAt, List<Item> items) {}
@@ -81,7 +83,7 @@ public class DispatchService {
                     left -= take;
                     if (left == 0) break;
                 }
-                if (left > 0) throw InventoryService.insufficient("farm", l.productId(), l.qty(), l.qty() - left);
+                if (left > 0) throw inv.insufficient("farm", l.productId(), l.qty(), l.qty() - left);
             } else {
                 throw ApiException.badRequest("Each line needs productId or batchId");
             }
@@ -113,9 +115,11 @@ public class DispatchService {
         }
         db.sql("UPDATE stock_dispatches SET status = 'DISPATCHED', dispatched_at = NOW(3), dispatched_by = ? WHERE id = ?")
                 .params(userId, id).update();
-        int total = items.stream().mapToInt(Item::dispatchedQty).sum();
+        Map<Long, String> sent = new LinkedHashMap<>(); // one line per item, whatever its batches
+        items.stream().collect(Collectors.groupingBy(Item::productId, LinkedHashMap::new, Collectors.toList())).forEach((p, l) ->
+                sent.put(p, l.getFirst().productName() + " " + l.getFirst().baseUnit().text(l.stream().mapToInt(Item::dispatchedQty).sum())));
         notify.toRetailer(h.retailerId(), "DISPATCH_CREATED", "Stock on the way",
-                total + " eggs dispatched to your shop (" + h.dispatchNo() + "). Please confirm on arrival.", "DISPATCH", id);
+                String.join(", ", sent.values()) + " sent to your shop (" + h.dispatchNo() + "). Please confirm on arrival.", "DISPATCH", id);
     }
 
     @Transactional
@@ -163,7 +167,7 @@ public class DispatchService {
                 .params(status, userId, r.remarks(), id).update();
         if (partial) {
             notify.toOwners("DISPATCH_DISCREPANCY", "Stock shortage reported",
-                    h.shopName() + " reported damaged/short eggs on " + h.dispatchNo() + ". Please reconcile.", "DISPATCH", id);
+                    h.shopName() + " reported damaged/short stock on " + h.dispatchNo() + ". Please reconcile.", "DISPATCH", id);
         }
         return get(id);
     }
@@ -200,7 +204,7 @@ public class DispatchService {
     private List<Item> items(long id) {
         return db.sql("""
                 SELECT i.id, i.batch_id, b.batch_code, i.product_id, p.name AS product_name, b.best_before_date, i.dispatched_qty,
-                       i.received_qty, i.damaged_qty, i.short_qty, i.discrepancy_resolution
+                       i.received_qty, i.damaged_qty, i.short_qty, i.discrepancy_resolution, p.base_unit
                 FROM stock_dispatch_items i JOIN egg_batches b ON b.id = i.batch_id JOIN products p ON p.id = i.product_id
                 WHERE i.dispatch_id = ? ORDER BY i.id""").param(id).query(Item.class).list();
     }

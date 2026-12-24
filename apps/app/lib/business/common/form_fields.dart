@@ -56,6 +56,57 @@ class Field extends StatelessWidget {
   );
 }
 
+bool _byThousand(String baseUnit) => baseUnit == 'GRAM' || baseUnit == 'ML';
+
+/// What the person typed in eggs, pieces, kg or litres, as eggs, pieces, grams or millilitres.
+int? parseQty(String text, String baseUnit) {
+  if (!_byThousand(baseUnit)) return int.tryParse(text.trim());
+  final v = double.tryParse(text.trim());
+  return v == null ? null : (v * 1000).round();
+}
+
+/// The opposite of [parseQty].
+String qtyInput(int n, String baseUnit) => _byThousand(baseUnit) ? bigQty(n) : '$n';
+
+/// Number field for a quantity; kg and litres can have decimals.
+class QtyField extends StatelessWidget {
+  const QtyField(
+    this.controller,
+    this.baseUnit, {
+    super.key,
+    this.label,
+    this.helper,
+    this.autofocus = false,
+    this.signed = false,
+    this.onChanged,
+    this.validator,
+  });
+  final TextEditingController controller;
+  final String baseUnit;
+
+  /// Without it the field is called "Number of eggs", "Kilograms" and so on.
+  final String? label;
+  final String? helper;
+  final bool autofocus;
+  final bool signed;
+  final ValueChanged<String>? onChanged;
+  final FormFieldValidator<String>? validator;
+
+  @override
+  Widget build(BuildContext context) => TextFormField(
+    controller: controller,
+    autofocus: autofocus,
+    keyboardType: TextInputType.numberWithOptions(decimal: _byThousand(baseUnit), signed: signed),
+    decoration: InputDecoration(
+      labelText: label ?? context.tr('qty.$baseUnit'),
+      suffixText: label == null || !_byThousand(baseUnit) ? null : context.tr('large.$baseUnit', {'n': ''}).trim(),
+      helperText: helper,
+    ),
+    onChanged: onChanged,
+    validator: validator,
+  );
+}
+
 String? trimOrNull(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
 /// Picks a date with the Material date picker.
@@ -84,7 +135,7 @@ class DateField extends StatelessWidget {
           context: context,
           initialDate: value ?? now,
           firstDate: first ?? now.subtract(const Duration(days: 60)),
-          lastDate: last ?? now.add(const Duration(days: 120)),
+          lastDate: last ?? now.add(const Duration(days: 1100)),
         );
         if (d != null) onChanged(d);
       },

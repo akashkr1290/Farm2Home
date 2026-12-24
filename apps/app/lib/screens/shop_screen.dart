@@ -233,14 +233,14 @@ class _Products extends StatelessWidget {
             Text(
               p.availableEggs < s.unitSize
                   ? context.tr('shop.outOfStock')
-                  : p.availableEggs <= 30
-                  ? context.tr('shop.onlyEggsLeft', {'n': p.availableEggs})
+                  : p.availableEggs <= (p.baseUnit == 'EGG' ? 30 : 4 * s.unitSize)
+                  ? context.tr('shop.onlyEggsLeft', {'n': qtyText(context, p.availableEggs, p.baseUnit)})
                   : context.tr('shop.inStock'),
               style: TextStyle(color: p.availableEggs < s.unitSize ? SoftColors.bad : SoftColors.good),
             ),
             if (p.collectionDate != null && p.bestBeforeDate != null) ...[
               const Divider(height: 24),
-              ..._freshness(context, p.collectionDate!, p.bestBeforeDate!),
+              ..._freshness(context, p.baseUnit == 'EGG' ? p.collectionDate! : null, p.bestBeforeDate!),
             ],
           ],
         ),
@@ -249,13 +249,13 @@ class _Products extends StatelessWidget {
   );
 }
 
-/// When the eggs were collected, until when to use them and how many days are left.
-List<Widget> _freshness(BuildContext context, DateTime collected, DateTime bestBefore) {
-  final age = -daysLeft(collected), left = daysLeft(bestBefore);
+/// When the eggs were collected (only for eggs), until when to use them and how many days are left.
+List<Widget> _freshness(BuildContext context, DateTime? collected, DateTime bestBefore) {
+  final age = collected == null ? 0 : -daysLeft(collected), left = daysLeft(bestBefore);
   String days(int n) => context.tr(n == 1 ? 'shop.day' : 'shop.days', {'n': n});
   final ago = age <= 0 ? context.tr('shop.today') : context.tr('shop.ago', {'days': days(age)});
   return [
-    InfoRow(context.tr('shop.collectedOn'), '${dateText(collected)} ($ago)'),
+    if (collected != null) InfoRow(context.tr('shop.collectedOn'), '${dateText(collected)} ($ago)'),
     InfoRow(context.tr('shop.useBefore'), dateText(bestBefore), bold: true),
     InfoRow(context.tr('shop.daysLeft'), left <= 0 ? context.tr('shop.lastDay') : days(left), bold: true),
   ];

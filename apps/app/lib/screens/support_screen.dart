@@ -95,7 +95,9 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
   final _text = TextEditingController();
   late int _product = widget.order.items.first.productId;
   String _problem = Complaint.problems.first;
-  int _eggs = 1;
+
+  /// Eggs, pieces, grams or millilitres.
+  late int _eggs = _step;
   Uint8List? _photo;
   bool _sending = false;
   Timer? _clock;
@@ -114,6 +116,9 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
   }
 
   int get _bought => widget.order.items.where((l) => l.productId == _product).fold(0, (s, l) => s + l.eggQty);
+
+  String get _base => baseUnitOf(widget.order.items.firstWhere((l) => l.productId == _product).saleUnit);
+  int get _step => _base == 'GRAM' || _base == 'ML' ? 50 : 1;
 
   Future<void> _takePhoto() async {
     final p = await takePhoto(context);
@@ -184,7 +189,7 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
                       items: [for (final p in products.entries) DropdownMenuItem(value: p.key, child: Text(p.value))],
                       onChanged: (v) => setState(() {
                         _product = v!;
-                        _eggs = _eggs.clamp(1, _bought);
+                        _eggs = _step;
                       }),
                     ),
                     const SizedBox(height: 12),
@@ -196,11 +201,17 @@ class _ComplaintFormScreenState extends State<ComplaintFormScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(context.tr('sup.howMany'), style: Theme.of(context).textTheme.titleMedium),
-                            Text(context.tr('sup.outOf', {'n': _bought}), style: muted),
+                            Text(context.tr('sup.outOf', {'n': qtyText(context, _bought, _base)}), style: muted),
                           ],
                         ),
                       ),
-                      UnitStepper(value: _eggs, max: _bought, onChanged: (v) => setState(() => _eggs = v < 1 ? 1 : v)),
+                      UnitStepper(
+                        value: _eggs,
+                        max: _bought,
+                        step: _step,
+                        text: _step == 1 ? null : qtyText(context, _eggs, _base),
+                        onChanged: (v) => setState(() => _eggs = v < _step ? _step : v),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 12),

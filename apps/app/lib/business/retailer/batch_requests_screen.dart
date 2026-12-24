@@ -189,7 +189,7 @@ class _BatchRequestFormState extends State<BatchRequestForm> {
                   Text(p.localName(context.isHindi), style: Theme.of(context).textTheme.titleMedium),
                   Text(context.tr('unit.${p.saleUnit}')),
                   Text(
-                    context.tr('req.shopStock', {'n': eggs}),
+                    context.tr('req.shopStock', {'n': qtyText(context, eggs, p.baseUnit)}),
                     style: TextStyle(fontSize: 13, color: low ? SoftColors.bad : SoftColors.muted),
                   ),
                 ],

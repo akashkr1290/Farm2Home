@@ -2,14 +2,19 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/form_fields.dart';
+import 'shops_stock.dart';
 
 /// Farm stock, batches and shop stock (FR-008..FR-013).
 class StockScreen extends StatelessWidget {
-  const StockScreen({super.key});
+  const StockScreen({super.key, this.tab = 0});
+
+  /// 0 farm, 1 batches, 2 shops.
+  final int tab;
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
     length: 3,
+    initialIndex: tab,
     child: Scaffold(
       appBar: AppBar(
         title: Text(context.tr('owner.tab.stock')),
@@ -28,7 +33,7 @@ class StockScreen extends StatelessWidget {
           ],
         ),
       ),
-      body: const TabBarView(children: [_FarmTab(), BatchesTab(), _ShopsTab()]),
+      body: const TabBarView(children: [_FarmTab(), BatchesTab(), ShopsStock()]),
     ),
   );
 }
@@ -50,10 +55,23 @@ class _FarmTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('${r['productName']}', style: Theme.of(context).textTheme.titleMedium),
-                  InfoRow(context.tr('stock.available'), '${asInt(r['available'])}', bold: true),
-                  InfoRow(context.tr('stock.onHand'), '${asInt(r['onHand'])}'),
-                  InfoRow(context.tr('dash.blocked'), '${asInt(r['blocked'])}'),
-                  InfoRow(context.tr('dash.inTransit'), '${asInt(r['inTransit'])}'),
+                  InfoRow(
+                    context.tr('stock.available'),
+                    qtyText(context, asInt(r['available']), '${r['baseUnit'] ?? 'EGG'}'),
+                    bold: true,
+                  ),
+                  InfoRow(
+                    context.tr('stock.onHand'),
+                    qtyText(context, asInt(r['onHand']), '${r['baseUnit'] ?? 'EGG'}'),
+                  ),
+                  InfoRow(
+                    context.tr('dash.blocked'),
+                    qtyText(context, asInt(r['blocked']), '${r['baseUnit'] ?? 'EGG'}'),
+                  ),
+                  InfoRow(
+                    context.tr('dash.inTransit'),
+                    qtyText(context, asInt(r['inTransit']), '${r['baseUnit'] ?? 'EGG'}'),
+                  ),
                 ],
               ),
             ),
@@ -126,7 +144,7 @@ class _BatchesTabState extends State<BatchesTab> {
                         '${context.tr('batch.collected')}: ${dateText(b.collectionDate)}\n'
                         '${context.tr('batch.bestBefore')}: ${dateText(b.bestBeforeDate)}'
                         '${b.bestBeforeDate == null ? '' : ' (${context.tr('batch.daysLeft', {'n': daysLeft(b.bestBeforeDate!)})})'}\n'
-                        '${context.tr('stock.available')}: ${b.farmAvailable} · ${context.tr('dash.inTransit')}: ${b.farmInTransit}',
+                        '${context.tr('stock.available')}: ${qtyText(context, b.farmAvailable, b.baseUnit)} · ${context.tr('dash.inTransit')}: ${qtyText(context, b.farmInTransit, b.baseUnit)}',
                       ),
                       isThreeLine: true,
                       trailing: StatusChip(b.status, prefix: 'bstatus'),
@@ -156,6 +174,7 @@ class _BatchFormScreenState extends State<BatchFormScreen> {
   final _remarks = TextEditingController();
   List<Product> _products = [];
   Product? _product;
+  String get _base => _product?.baseUnit ?? 'EGG';
   DateTime _collected = DateTime.now();
   DateTime? _packed;
   DateTime? _bestBefore;
@@ -187,7 +206,7 @@ class _BatchFormScreenState extends State<BatchFormScreen> {
         '/admin/batches',
         body: {
           'productId': _product!.id,
-          'quantity': int.parse(_qty.text),
+          'quantity': parseQty(_qty.text, _base),
           'collectionDate': isoDate(_collected),
           'packingDate': _packed == null ? null : isoDate(_packed!),
           'bestBeforeDate': isoDate(_bestBefore!),
@@ -216,13 +235,8 @@ class _BatchFormScreenState extends State<BatchFormScreen> {
             onChanged: (p) => setState(() => _product = p),
           ),
           const SizedBox(height: 12),
-          Field(
-            _qty,
-            'batch.qty',
-            required: true,
-            number: true,
-            validator: (v) => (int.tryParse(v) ?? 0) <= 0 ? context.tr('required') : null,
-          ),
+          QtyField(_qty, _base, validator: (v) => (parseQty(v ?? '', _base) ?? 0) <= 0 ? context.tr('required') : null),
+          const SizedBox(height: 12),
           DateField(
             labelKey: 'batch.collected',
             value: _collected,
@@ -266,7 +280,7 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
   Future<void> _action(String path, String titleKey, {bool signed = false}) async {
     final r = await showDialog<(int, String)>(
       context: context,
-      builder: (_) => _QtyReasonDialog(titleKey: titleKey, signed: signed),
+      builder: (_) => _QtyReasonDialog(titleKey: titleKey, signed: signed, baseUnit: b.baseUnit),
     );
     if (r == null || !mounted) return;
     final body = <String, dynamic>{'locationType': 'FARM', 'batchId': b.id, 'reason': r.$2};
@@ -301,12 +315,12 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
                     InfoRow(context.tr('batch.collected'), dateText(b.collectionDate)),
                     InfoRow(context.tr('batch.packed'), dateText(b.packingDate)),
                     InfoRow(context.tr('batch.bestBefore'), dateText(b.bestBeforeDate)),
-                    InfoRow(context.tr('batch.initial'), '${b.initialQty}'),
+                    InfoRow(context.tr('batch.initial'), qtyText(context, b.initialQty, b.baseUnit)),
                     const Divider(),
-                    InfoRow(context.tr('stock.onHand'), '${b.farmOnHand}'),
-                    InfoRow(context.tr('dash.blocked'), '${b.farmBlocked}'),
-                    InfoRow(context.tr('stock.available'), '${b.farmAvailable}', bold: true),
-                    InfoRow(context.tr('dash.inTransit'), '${b.farmInTransit}'),
+                    InfoRow(context.tr('stock.onHand'), qtyText(context, b.farmOnHand, b.baseUnit)),
+                    InfoRow(context.tr('dash.blocked'), qtyText(context, b.farmBlocked, b.baseUnit)),
+                    InfoRow(context.tr('stock.available'), qtyText(context, b.farmAvailable, b.baseUnit), bold: true),
+                    InfoRow(context.tr('dash.inTransit'), qtyText(context, b.farmInTransit, b.baseUnit)),
                   ],
                 ),
               ),
@@ -350,9 +364,10 @@ class _BatchDetailScreenState extends State<BatchDetailScreen> {
 }
 
 class _QtyReasonDialog extends StatefulWidget {
-  const _QtyReasonDialog({required this.titleKey, required this.signed});
+  const _QtyReasonDialog({required this.titleKey, required this.signed, required this.baseUnit});
   final String titleKey;
   final bool signed;
+  final String baseUnit;
 
   @override
   State<_QtyReasonDialog> createState() => _QtyReasonDialogState();
@@ -363,7 +378,7 @@ class _QtyReasonDialogState extends State<_QtyReasonDialog> {
   final _reason = TextEditingController();
 
   int? get _value {
-    final v = int.tryParse(_qty.text.trim());
+    final v = parseQty(_qty.text, widget.baseUnit);
     if (v == null || v == 0 || (!widget.signed && v < 0)) return null;
     return v;
   }
@@ -374,14 +389,12 @@ class _QtyReasonDialogState extends State<_QtyReasonDialog> {
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        TextField(
-          controller: _qty,
+        QtyField(
+          _qty,
+          widget.baseUnit,
           autofocus: true,
-          keyboardType: TextInputType.numberWithOptions(signed: widget.signed),
-          decoration: InputDecoration(
-            labelText: context.tr('stock.eggsQty'),
-            helperText: widget.signed ? context.tr('batch.adjustHint') : null,
-          ),
+          signed: widget.signed,
+          helper: widget.signed ? context.tr('batch.adjustHint') : null,
           onChanged: (_) => setState(() {}),
         ),
         TextField(
@@ -401,55 +414,6 @@ class _QtyReasonDialogState extends State<_QtyReasonDialog> {
         child: Text(context.tr('ok')),
       ),
     ],
-  );
-}
-
-/// Stock at every shop, by variety.
-class _ShopsTab extends StatelessWidget {
-  const _ShopsTab();
-
-  @override
-  Widget build(BuildContext context) => AsyncView<List<Map<String, dynamic>>>(
-    load: () => context.api.getCached('/admin/inventory/retailers', (j) => (j as List).cast<Map<String, dynamic>>()),
-    isEmpty: (l) => l.isEmpty,
-    builder: (context, rows) {
-      final byShop = <int, List<Map<String, dynamic>>>{};
-      for (final r in rows) {
-        byShop.putIfAbsent(asInt(r['retailerId']), () => []).add(r);
-      }
-      return ListView(
-        children: [
-          for (final e in byShop.entries)
-            Card(
-              child: ExpansionTile(
-                title: Text('${e.value.first['shopName']} (${e.value.first['code']})'),
-                subtitle: Text(
-                  '${context.tr('stock.available')}: ${e.value.fold<int>(0, (s, r) => s + asInt(r['available']))} · '
-                  '${context.tr('dash.reserved')}: ${e.value.fold<int>(0, (s, r) => s + asInt(r['reserved']))}',
-                ),
-                children: [
-                  for (final r in e.value)
-                    if (r['productId'] != null)
-                      ListTile(
-                        dense: true,
-                        title: Text('${r['productName']}'),
-                        trailing: Text('${asInt(r['available'])} / ${asInt(r['onHand'])}'),
-                      ),
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ShopBatchesScreen(retailerId: e.key, shopName: '${e.value.first['shopName']}'),
-                      ),
-                    ),
-                    child: Text(context.tr('stock.byBatch')),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      );
-    },
   );
 }
 
@@ -486,14 +450,18 @@ class ShopBatchCard extends StatelessWidget {
         subtitle: Text(
           '${context.tr('batch.bestBefore')}: ${dateText(b.bestBeforeDate)}'
           '${left == null ? '' : ' (${context.tr('batch.daysLeft', {'n': left})})'}\n'
-          '${context.tr('stock.onHand')} ${b.onHand} · ${context.tr('dash.reserved')} ${b.reserved} · ${context.tr('dash.blocked')} ${b.blocked}',
+          '${context.tr('stock.onHand')} ${qtyText(context, b.onHand, b.baseUnit)} · ${context.tr('dash.reserved')} ${qtyText(context, b.reserved, b.baseUnit)}'
+          '${b.blocked == 0 ? '' : ' · ${context.tr('dash.blocked')} ${qtyText(context, b.blocked, b.baseUnit)}'}',
           style: left != null && left <= 1 ? TextStyle(color: Theme.of(context).colorScheme.error) : null,
         ),
         isThreeLine: true,
         trailing: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('${b.available}', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              b.baseUnit == 'EGG' ? '${b.available}' : qtyText(context, b.available, b.baseUnit),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             Text(context.tr('stock.available'), style: Theme.of(context).textTheme.labelSmall),
           ],
         ),
@@ -521,14 +489,14 @@ class LedgerScreen extends StatelessWidget {
         separatorBuilder: (_, _) => const Divider(height: 1),
         itemBuilder: (context, i) {
           final r = rows[i];
-          final t = '${r['type']}';
+          final t = '${r['type']}', base = '${r['baseUnit'] ?? 'EGG'}';
           final label = context.tr('txn.$t');
           return ListTile(
             dense: true,
-            title: Text('${label.startsWith('txn.') ? t : label} · ${r['qty']}'),
+            title: Text('${label.startsWith('txn.') ? t : label} · ${qtyText(context, asInt(r['qty']), base)}'),
             subtitle: Text(
-              '${r['location']}${r['retailerId'] == null ? '' : ' #${r['retailerId']}'} · '
-              '${context.tr('stock.onHand')} ${r['onHandAfter']}${r['reason'] == null ? '' : '\n${r['reason']}'}',
+              '${r['productName'] ?? ''} · ${r['location']}${r['retailerId'] == null ? '' : ' #${r['retailerId']}'} · '
+              '${context.tr('stock.onHand')} ${qtyText(context, asInt(r['onHandAfter']), base)}${r['reason'] == null ? '' : '\n${r['reason']}'}',
             ),
             trailing: Text(dateTimeText(asUtcTime(r['createdAt'])), style: const TextStyle(fontSize: 11)),
           );
