@@ -32,6 +32,19 @@ public class AdminProductController {
         return catalog.update(id, r, AuthUser.current().id());
     }
 
+    /** Only the admin chooses the pictures that customers see. */
+    @PostMapping(value = "/{id}/picture", consumes = "image/*")
+    @PreAuthorize("hasRole('ADMIN')")
+    public CatalogService.Product picture(@PathVariable long id, @RequestBody byte[] picture) {
+        return catalog.setPicture(id, picture, AuthUser.current().id());
+    }
+
+    @DeleteMapping("/{id}/picture")
+    @PreAuthorize("hasRole('ADMIN')")
+    public CatalogService.Product removePicture(@PathVariable long id) {
+        return catalog.setPicture(id, null, AuthUser.current().id());
+    }
+
     @PostMapping("/{id}/prices")
     @PreAuthorize("hasRole('OWNER')")
     public CatalogService.Product price(@PathVariable long id, @Valid @RequestBody CatalogService.PriceReq r) {

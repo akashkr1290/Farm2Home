@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../screens/egg_boxes.dart';
 import '../common/form_fields.dart';
 
 /// Egg varieties and prices (FR-005..FR-007). Only the owner can change them.
@@ -45,6 +46,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
             for (final p in list)
               Card(
                 child: ListTile(
+                  leading: ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: SizedBox.square(dimension: 48, child: ItemPicture(p.name, p.imageUrl)),
+                  ),
                   title: Text(p.localName(context.isHindi)),
                   subtitle: Text(
                     [for (final s in p.sizes) '${context.tr('unit.${s.saleUnit}')} ${money(s.price)}'].join(' · '),
@@ -98,7 +103,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         for (final u in saleUnits.keys)
           if (_sold.contains(u)) {'saleUnit': u, 'price': double.parse(_prices[u]!.text.trim())},
       ],
-      'imageUrl': p?.imageUrl,
       'lowStockThreshold': int.parse(_low.text.trim()),
       'nearExpiryDays': int.parse(_expiry.text.trim()),
       'status': _active ? 'ACTIVE' : 'INACTIVE',

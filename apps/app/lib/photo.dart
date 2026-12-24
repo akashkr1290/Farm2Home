@@ -4,17 +4,19 @@ import 'package:edids_core/edids_core.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Opens the camera. The photo is made small first, so it also goes through on a slow network.
-Future<Uint8List?> takePhoto(BuildContext context) => guard<Uint8List?>(context, () async {
-  final f = await ImagePicker().pickImage(
-    source: ImageSource.camera,
-    maxWidth: 1280,
-    maxHeight: 1280,
-    imageQuality: 70,
-    requestFullMetadata: false,
-  );
-  return f == null ? null : await f.readAsBytes();
-});
+/// Opens the camera, or the pictures on the phone. The photo is made small first, so it also goes through on a slow
+/// network.
+Future<Uint8List?> takePhoto(BuildContext context, {ImageSource source = ImageSource.camera, double maxSide = 1280}) =>
+    guard<Uint8List?>(context, () async {
+      final f = await ImagePicker().pickImage(
+        source: source,
+        maxWidth: maxSide,
+        maxHeight: maxSide,
+        imageQuality: 70,
+        requestFullMetadata: false,
+      );
+      return f == null ? null : await f.readAsBytes();
+    });
 
 /// Golden box that shows a photo, or a camera with [label] when there is none yet.
 class PhotoBox extends StatelessWidget {

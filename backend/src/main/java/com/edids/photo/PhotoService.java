@@ -20,10 +20,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 
 /**
- * Photos of deliveries and complaints. The app makes them small before sending. Files are kept on disk, never in
- * MySQL, and are deleted after a month; the order and its texts stay.
+ * Photos of deliveries and complaints, and the pictures of the products. The app makes them small before sending. Files are
+ * kept on disk, never in MySQL. Photos of orders are deleted after a month; the order and its texts stay.
  */
 @Service
 public class PhotoService {
@@ -45,15 +46,7 @@ public class PhotoService {
     /** Saves the photo of an order; a new one replaces the old one. The caller checks who may do this. */
     @Transactional
     public long save(long orderId, Kind kind, byte[] bytes, long userId) {
-        if (bytes == null || bytes.length == 0) throw ApiException.badRequest("Please take a photo");
-        if (bytes.length > MAX_BYTES) throw ApiException.badRequest("The photo is too large");
-        String name = UUID.randomUUID() + extension(bytes);
-        try {
-            Files.createDirectories(dir);
-            Files.write(dir.resolve(name), bytes, StandardOpenOption.CREATE_NEW);
-        } catch (IOException e) {
-            throw new IllegalStateException("Photo could not be saved in " + dir, e);
-        }
+        String name = write(dir, bytes);
         remove(orderId, kind);
         db.sql("INSERT INTO photos (order_id, kind, file_name, uploaded_by) VALUES (?,?,?,?)").params(orderId, kind.name(), name, userId).update();
         return find(orderId, kind).orElseThrow();
@@ -81,17 +74,60 @@ public class PhotoService {
         };
         if (!allowed) throw ApiException.notFound("Photo");
         try {
-            byte[] b = Files.readAllBytes(dir.resolve(r.fileName()));
-            return new Photo(b, MediaType.parseMediaType("image/" + switch (extension(b)) {
-                case ".png" -> "png";
-                case ".webp" -> "webp";
-                default -> "jpeg";
-            }));
+            return read(dir.resolve(r.fileName()));
         } catch (NoSuchFileException e) {
             throw ApiException.notFound("Photo");
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    // ------------------------------------------------------------------ product pictures: public, kept until replaced
+    private static final Pattern PICTURE = Pattern.compile("[0-9a-f-]{36}\\.(jpg|png|webp)");
+
+    /** Saves the picture of a product and returns its file name. It has a folder of its own, which the clean-up leaves alone. */
+    public String savePicture(byte[] bytes) { return write(dir.resolve("products"), bytes); }
+
+    public Photo picture(String name) {
+        if (!PICTURE.matcher(name).matches()) throw ApiException.notFound("Photo");
+        try {
+            return read(dir.resolve("products").resolve(name));
+        } catch (NoSuchFileException e) {
+            throw ApiException.notFound("Photo");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public void deletePicture(String name) {
+        if (!PICTURE.matcher(name).matches()) return;
+        try {
+            Files.deleteIfExists(dir.resolve("products").resolve(name));
+        } catch (IOException e) {
+            log.warn("Picture {} was not deleted: {}", name, e.getMessage());
+        }
+    }
+
+    private static String write(Path folder, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) throw ApiException.badRequest("Please take a photo");
+        if (bytes.length > MAX_BYTES) throw ApiException.badRequest("The photo is too large");
+        String name = UUID.randomUUID() + extension(bytes);
+        try {
+            Files.createDirectories(folder);
+            Files.write(folder.resolve(name), bytes, StandardOpenOption.CREATE_NEW);
+        } catch (IOException e) {
+            throw new IllegalStateException("Photo could not be saved in " + folder, e);
+        }
+        return name;
+    }
+
+    private static Photo read(Path file) throws IOException {
+        byte[] b = Files.readAllBytes(file);
+        return new Photo(b, MediaType.parseMediaType("image/" + switch (extension(b)) {
+            case ".png" -> "png";
+            case ".webp" -> "webp";
+            default -> "jpeg";
+        }));
     }
 
     /** Every night: photos older than a month, unless a complaint still waits for them, and files without an order. */

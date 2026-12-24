@@ -173,7 +173,7 @@ class _NotServiceable extends StatelessWidget {
             padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 24),
             children: eggSections(context, [
               for (final p in items)
-                for (final s in p.sizes) (size: s, box: EggBox(p.localName(context.isHindi), s, enabled: true)),
+                for (final s in p.sizes) (size: s, box: EggBox(p.localName(context.isHindi), s, imageUrl: p.imageUrl)),
             ]),
           ),
         ),
@@ -197,16 +197,10 @@ class _Products extends StatelessWidget {
         final box = EggBox(
           p.localName(context.isHindi),
           s,
-          enabled: has || q > 0,
+          imageUrl: p.imageUrl,
+          soldOut: !has && q == 0,
           onTap: () => _details(context, p, s),
-          action: has || q > 0
-              ? QtyStepper(p, s)
-              : Text(
-                  context.tr('shop.outOfStock'),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: SoftColors.bad, fontSize: 12, fontWeight: FontWeight.w700),
-                ),
+          action: has || q > 0 ? QtyStepper(p, s) : null,
         );
         (has ? inStock : soldOut).add((size: s, box: box));
       }
@@ -324,16 +318,24 @@ class QtyStepper extends StatelessWidget {
     void set(int n) => st.setQty(p.productId, size.saleUnit, n);
     final canAdd = q < 500 && p.availableEggs - st.eggs(p.productId) >= size.unitSize;
     if (q == 0) {
-      return SizedBox.expand(
-        child: FilledButton(
-          style: const ButtonStyle(
-            minimumSize: WidgetStatePropertyAll(Size.zero),
-            padding: WidgetStatePropertyAll(EdgeInsets.zero),
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            textStyle: WidgetStatePropertyAll(TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+      return Align(
+        alignment: Alignment.centerRight,
+        child: Semantics(
+          button: true,
+          label: context.tr('cart.add'),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: Material(
+              color: canAdd ? SoftColors.goldFill : SoftColors.sunken,
+              shape: const CircleBorder(),
+              elevation: 2,
+              child: InkWell(
+                customBorder: const CircleBorder(),
+                onTap: canAdd ? () => set(1) : null,
+                child: Icon(Icons.add, size: 22, color: canAdd ? Colors.white : SoftColors.muted),
+              ),
+            ),
           ),
-          onPressed: canAdd ? () => set(1) : null,
-          child: Text(context.tr('cart.add'), maxLines: 1),
         ),
       );
     }
@@ -344,17 +346,21 @@ class QtyStepper extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
-          child: SizedBox.expand(child: Icon(icon, size: 18, color: onTap == null ? SoftColors.muted : SoftColors.ink)),
+          child: SizedBox.expand(child: Icon(icon, size: 19, color: onTap == null ? Colors.white54 : Colors.white)),
         ),
       ),
     );
     return Material(
-      color: SoftColors.goldTint,
+      color: SoftColors.goldFill,
       borderRadius: BorderRadius.circular(18),
+      elevation: 2,
       child: Row(
         children: [
           button(Icons.remove, context.tr('cart.less'), () => set(q - 1)),
-          Text('$q', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+          Text(
+            '$q',
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Colors.white),
+          ),
           button(Icons.add, context.tr('cart.more'), canAdd ? () => set(q + 1) : null),
         ],
       ),

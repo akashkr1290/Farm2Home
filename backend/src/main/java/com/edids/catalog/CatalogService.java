@@ -2,6 +2,7 @@ package com.edids.catalog;
 
 import com.edids.common.ApiException;
 import com.edids.common.Audit;
+import com.edids.photo.PhotoService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -19,8 +20,9 @@ import java.util.*;
 public class CatalogService {
     private final JdbcClient db;
     private final Audit audit;
+    private final PhotoService photos;
 
-    public CatalogService(JdbcClient db, Audit audit) { this.db = db; this.audit = audit; }
+    public CatalogService(JdbcClient db, Audit audit, PhotoService photos) { this.db = db; this.audit = audit; this.photos = photos; }
 
     /** The main size (saleUnit, unitSize, currentPrice) is one of the sizes; shops ask the farm for eggs in it. */
     public record Product(long id, String name, String nameHi, String description, String saleUnit, int unitSize,
@@ -40,7 +42,6 @@ public class CatalogService {
                              @Pattern(regexp = UNITS) String saleUnit,
                              @DecimalMin("0.01") @DecimalMax("99999.99") @Digits(integer = 5, fraction = 2) BigDecimal price,
                              @Size(max = 4) List<@Valid @NotNull SizeReq> sizes,
-                             @Size(max = 300) String imageUrl,
                              @PositiveOrZero Integer lowStockThreshold,
                              @Min(0) @Max(60) Integer nearExpiryDays,
                              @Pattern(regexp = "ACTIVE|INACTIVE") String status) {}
@@ -86,11 +87,11 @@ public class CatalogService {
         String main = mainUnit(prices, null);
         var kh = new GeneratedKeyHolder();
         db.sql("""
-                INSERT INTO products (name, name_hi, description, sale_unit, unit_size, current_price, image_url,
+                INSERT INTO products (name, name_hi, description, sale_unit, unit_size, current_price,
                                       low_stock_threshold, near_expiry_days, status)
-                VALUES (?,?,?,?,?,?,?,?,?,?)""")
+                VALUES (?,?,?,?,?,?,?,?,?)""")
                 .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main),
-                        r.imageUrl(), r.lowStockThreshold() == null ? 60 : r.lowStockThreshold(),
+                        r.lowStockThreshold() == null ? 60 : r.lowStockThreshold(),
                         r.nearExpiryDays() == null ? 3 : r.nearExpiryDays(), r.status() == null ? "ACTIVE" : r.status())
                 .update(kh);
         long id = kh.getKey().longValue();
@@ -106,15 +107,27 @@ public class CatalogService {
         Map<String, BigDecimal> prices = prices(r, old);
         String main = mainUnit(prices, r.sizes() == null ? r.saleUnit() : old.saleUnit());
         db.sql("""
-                UPDATE products SET name=?, name_hi=?, description=?, sale_unit=?, unit_size=?, current_price=?, image_url=?,
+                UPDATE products SET name=?, name_hi=?, description=?, sale_unit=?, unit_size=?, current_price=?,
                        low_stock_threshold=?, near_expiry_days=?, status=? WHERE id=?""")
-                .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main), r.imageUrl(),
+                .params(r.name().trim(), r.nameHi(), r.description(), main, UNIT_SIZE.get(main), prices.get(main),
                         r.lowStockThreshold() == null ? old.lowStockThreshold() : r.lowStockThreshold(),
                         r.nearExpiryDays() == null ? old.nearExpiryDays() : r.nearExpiryDays(),
                         r.status() == null ? old.status() : r.status(), id)
                 .update();
         savePrices(id, old.sizes(), prices, userId);
         audit.log(userId, "PRODUCT_UPDATE", "product", id, old, r);
+        return get(id);
+    }
+
+    private static final String PICTURES = "/public/pictures/";
+
+    /** New picture of a product, or none with null. Its address changes with every picture, so phones may keep it for long. */
+    public Product setPicture(long id, byte[] bytes, long userId) {
+        Product old = get(id);
+        String url = bytes == null ? null : PICTURES + photos.savePicture(bytes);
+        db.sql("UPDATE products SET image_url = ? WHERE id = ?").params(url, id).update();
+        audit.log(userId, "PICTURE_CHANGE", "product", id, old.imageUrl(), url);
+        if (old.imageUrl() != null && old.imageUrl().startsWith(PICTURES)) photos.deletePicture(old.imageUrl().substring(PICTURES.length()));
         return get(id);
     }
 

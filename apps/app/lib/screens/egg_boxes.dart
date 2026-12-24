@@ -27,7 +27,7 @@ class _Section extends StatelessWidget {
     builder: (context, c) {
       // three full boxes and a part of the fourth, which shows that there is more
       final width = min(132.0, (c.maxWidth - _side - 3 * _gap - 22) / 3);
-      final height = max(width, EggBox.minHeight(context));
+      final height = EggBox.height(context, width);
       final columns = boxes.length <= 4 ? boxes.length : (boxes.length / 2).ceil();
       final overflow = 2 * _side + columns * width + (columns - 1) * _gap > c.maxWidth;
       Widget row(Iterable<Widget> items) => Row(
@@ -77,60 +77,100 @@ class _Section extends StatelessWidget {
   );
 }
 
-/// Square box with the egg, variety and price of one size, and an optional button below.
+/// Square picture of one size with its button on it; variety and price are below the picture.
 class EggBox extends StatelessWidget {
-  const EggBox(this.name, this.size, {super.key, required this.enabled, this.onTap, this.action});
+  const EggBox(this.name, this.size, {super.key, this.imageUrl, this.soldOut = false, this.onTap, this.action});
   final String name;
   final ProductSize size;
-  final bool enabled;
+  final String? imageUrl;
+  final bool soldOut;
   final VoidCallback? onTap;
+
+  /// Buttons at the bottom of the picture.
   final Widget? action;
 
   static const _name = TextStyle(fontSize: 13, height: 1.25, fontWeight: FontWeight.w600);
-  static const _price = TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w800);
-  static const _actionHeight = 32.0, _egg = 24.0;
+  static const _price = TextStyle(fontSize: 15, height: 1.25, fontWeight: FontWeight.w800);
 
-  /// Room for everything in the box, also with a large font on the phone.
-  static double minHeight(BuildContext context) {
+  /// The picture and the two lines below it, also with a large font on the phone.
+  static double height(BuildContext context, double width) {
     final t = MediaQuery.textScalerOf(context);
-    return 2 + 14 + _egg + 2 + (t.scale(13) + t.scale(14)) * 1.25 + 4 + _actionHeight;
+    return width + 6 + (t.scale(13) + t.scale(15)) * 1.25 + 2;
   }
 
   @override
-  Widget build(BuildContext context) => Glass(
-    radius: 18,
-    blur: false,
-    child: InkWell(
-      borderRadius: BorderRadius.circular(18),
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(7),
-        child: Column(
-          children: [
-            Expanded(
-              child: Opacity(
-                opacity: enabled ? 1 : 0.45,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    CustomPaint(size: const Size(_egg * 0.78, _egg), painter: _EggPainter(eggColor(name))),
-                    const SizedBox(height: 2),
-                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _name),
-                    Text(money(size.price), maxLines: 1, style: _price.copyWith(color: SoftColors.goldDark)),
-                  ],
-                ),
-              ),
+  Widget build(BuildContext context) => InkWell(
+    borderRadius: BorderRadius.circular(18),
+    onTap: onTap,
+    child: Column(
+      children: [
+        AspectRatio(
+          aspectRatio: 1,
+          child: Glass(
+            radius: 18,
+            blur: false,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Opacity(opacity: soldOut ? 0.35 : 1, child: ItemPicture(name, imageUrl)),
+                if (soldOut)
+                  Align(
+                    alignment: Alignment.bottomCenter,
+                    child: Container(
+                      width: double.infinity,
+                      color: SoftColors.raised.withValues(alpha: 0.85),
+                      padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
+                      child: Text(
+                        context.tr('shop.outOfStock'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: SoftColors.bad, fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                if (action != null) Positioned(left: 5, right: 5, bottom: 5, height: 34, child: action!),
+              ],
             ),
-            if (action != null)
-              SizedBox(
-                height: _actionHeight,
-                child: Center(child: action),
-              ),
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 6),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: _name),
+        Text(money(size.price), maxLines: 1, style: _price.copyWith(color: SoftColors.goldDark)),
+      ],
     ),
   );
+}
+
+/// Picture chosen by the admin; a drawn egg while there is none or it cannot be loaded.
+class ItemPicture extends StatelessWidget {
+  const ItemPicture(this.name, this.url, {super.key});
+  final String name;
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    final egg = ColoredBox(
+      color: SoftColors.goldTint,
+      child: Center(
+        child: FractionallySizedBox(
+          heightFactor: 0.56,
+          child: AspectRatio(aspectRatio: 0.78, child: CustomPaint(painter: _EggPainter(eggColor(name)))),
+        ),
+      ),
+    );
+    return url == null
+        ? egg
+        : Image.network(
+            '${AppConfig.apiBase}$url',
+            fit: BoxFit.cover,
+            cacheWidth: 400,
+            excludeFromSemantics: true,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => egg,
+            frameBuilder: (_, child, frame, _) => frame == null ? egg : child,
+          );
+  }
 }
 
 /// Brown shell for the varieties known for it, else white.
