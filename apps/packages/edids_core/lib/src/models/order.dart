@@ -134,7 +134,7 @@ class Order {
   final String? cancelReason;
   final DateTime? confirmedAt;
 
-  /// Promised by the shop's delivery time, not measured on the road.
+  /// Packing time and the time for the distance to the shop; not the live position of the shop's person.
   final DateTime? expectedAt;
   final DateTime? deliveredAt;
 

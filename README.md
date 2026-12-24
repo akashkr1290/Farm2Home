@@ -146,7 +146,7 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 | `customer_cancel_until` | PREPARING | OD-04 |
 | `unpaid_online_auto_cancel_min` | 0 (off) | OD-05 |
 | `unpaid_online_convert_to_cod` | true | OD-05 |
-| `expected_delivery_text` | 30-60 min | OD-01 |
+| `packing_minutes` + `minutes_per_km` | 10 + 4 per km | OD-01 |
 
 Per-shop service radius (default 3 km) and pincodes are set on each retailer.
 

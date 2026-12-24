@@ -2,6 +2,7 @@ package com.edids.order;
 
 import com.edids.catalog.CatalogService;
 import com.edids.complaint.ComplaintService;
+import com.edids.common.Geo;
 import com.edids.common.ApiException;
 import com.edids.common.SettingsService;
 import com.edids.delivery.DeliveryChargeService;
@@ -22,12 +23,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.security.SecureRandom;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import static com.edids.order.OrderStatus.*;
 
@@ -46,12 +46,13 @@ public class OrderService {
     private final PhotoService photos;
     private final DeliveryChargeService charges;
     private final CatalogService catalog;
+    private final DeliveryTimeService times;
     private final SecureRandom random = new SecureRandom();
 
     public OrderService(JdbcClient db, InventoryService inv, AssignmentService assign, PaymentService payments,
                         NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos,
-                        DeliveryChargeService charges, CatalogService catalog) {
-        this.catalog = catalog; this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
+                        DeliveryChargeService charges, CatalogService catalog, DeliveryTimeService times) {
+        this.times = times; this.catalog = catalog; this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
         this.notify = notify; this.settings = settings; this.json = json; this.photos = photos; this.charges = charges;
     }
 
@@ -73,14 +74,13 @@ public class OrderService {
     public OrderDtos.Availability availability(double lat, double lng) {
         BigDecimal min = settings.money("min_order_value", "50");
         DeliveryChargeService.Now d = charges.now();
-        String eta = settings.get("expected_delivery_text", "30-60 min");
         var all = assign.eligible(lat, lng, false);
         if (all.isEmpty()) {
-            return new OrderDtos.Availability(false, null, null, null, eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "NOT_SERVICEABLE");
+            return new OrderDtos.Availability(false, null, null, null, null, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "NOT_SERVICEABLE");
         }
         var open = assign.eligible(lat, lng, true);
         if (open.isEmpty()) {
-            return new OrderDtos.Availability(false, null, null, null, eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "SHOP_CLOSED");
+            return new OrderDtos.Availability(false, null, null, null, null, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "SHOP_CLOSED");
         }
         // show the nearest open shop that has any stock; fall back to the nearest one
         AssignmentService.Candidate pick = open.getFirst();
@@ -105,7 +105,7 @@ public class OrderService {
                         rs.getObject("cdate", LocalDate.class), rs.getObject("bdate", LocalDate.class),
                         avail.getOrDefault(rs.getLong("id"), 0), sizes.getOrDefault(rs.getLong("id"), List.of())))
                 .list();
-        return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), eta, min, d.charge(), d.freeAbove(), d.from(), d.until(), products, null);
+        return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), times.totalMinutes(pick.distanceKm()) + " min", min, d.charge(), d.freeAbove(), d.from(), d.until(), products, null);
     }
 
     // ------------------------------------------------------------------ placement
@@ -197,7 +197,7 @@ public class OrderService {
         notify.toRetailer(chosen.id(), "NEW_ORDER", "New order " + orderNo,
                 "₹" + grand + " · " + req.paymentMethod() + " · " + Optional.ofNullable(a.locality()).orElse(a.city()), "ORDER", orderId);
         notify.toUser(customerId, "ORDER_CONFIRMED", "Order confirmed",
-                "Order " + orderNo + " is confirmed. " + settings.get("expected_delivery_text", ""), "ORDER", orderId);
+                "Order " + orderNo + " is confirmed. It arrives in about " + times.totalMinutes(chosen.distanceKm()) + " min.", "ORDER", orderId);
         if (chosen.autoAccept()) {
             setStatus(orderId, CONFIRMED, ACCEPTED, null, "SYSTEM", "Auto-accept");
         }
@@ -244,8 +244,9 @@ public class OrderService {
                 }
                 db.sql("UPDATE deliveries SET out_for_delivery_at = NOW(3), delivered_by_user_id = ? WHERE order_id = ? AND attempt_no = ?")
                         .params(u.id(), orderId, attempt).update();
-                notify.toUser(o.customerId(), "OUT_FOR_DELIVERY", "Eggs on the way",
-                        "Order " + o.orderNo() + " is out for delivery. Check the eggs, then give the OTP " + o.deliveryCode() + " to the shop.", "ORDER", orderId);
+                long left = Math.max(1, Duration.between(LocalDateTime.now(), get(orderId).expectedAt()).plusSeconds(59).toMinutes());
+                notify.toUser(o.customerId(), "OUT_FOR_DELIVERY", "Eggs arrive in about " + left + " min",
+                        "Order " + o.orderNo() + " is out for delivery. Please stay near your phone. Check the eggs, then give the OTP " + o.deliveryCode() + " to the shop.", "ORDER", orderId);
             }
             case DELIVERED -> {
                 if (photos.find(orderId, PhotoService.Kind.DELIVERY).isEmpty())
@@ -432,7 +433,7 @@ public class OrderService {
                     Map<Long, Integer> av = inv.availableByProduct(rid);
                     boolean ok = items.stream().allMatch(i -> av.getOrDefault(i.productId(), 0) >= i.eggQty());
                     out.add(Map.of("retailerId", rid, "shopName", rs.getString(2), "hasStock", ok,
-                            "distanceKm", round(com.edids.common.Geo.km(lat, lng, rs.getDouble(3), rs.getDouble(4)))));
+                            "distanceKm", round(Geo.km(lat, lng, rs.getDouble(3), rs.getDouble(4)))));
                 });
         out.sort(Comparator.comparing((Map<String, Object> m) -> !(Boolean) m.get("hasStock")).thenComparing(m -> (Double) m.get("distanceKm")));
         return out;
@@ -451,13 +452,16 @@ public class OrderService {
         record H(long id, String orderNo, long customerId, String customerName, String customerMobile, String snapshot, long retailerId,
                  String shopName, String shopMobile, String status, String paymentMethod, String paymentStatus, BigDecimal itemsTotal,
                  BigDecimal deliveryCharge, BigDecimal grandTotal, String deliveryCode, String cancelReason,
-                 java.time.LocalDateTime confirmedAt, java.time.LocalDateTime deliveredAt, Long deliveryPhotoId,
-                 Integer rating, String ratingRemarks, java.time.LocalDateTime supportUntil, Long complaintId) {}
+                 LocalDateTime confirmedAt, LocalDateTime outForDeliveryAt,
+                 double shopLat, double shopLng, double lat, double lng, LocalDateTime deliveredAt, Long deliveryPhotoId,
+                 Integer rating, String ratingRemarks, LocalDateTime supportUntil, Long complaintId) {}
         H h = db.sql("""
                 SELECT o.id, o.order_no, o.customer_id, u.full_name AS customer_name, u.mobile AS customer_mobile,
                        o.delivery_address_snapshot AS snapshot, o.retailer_id, r.shop_name, r.contact_mobile AS shop_mobile, o.status,
                        o.payment_method, o.payment_status, o.items_total, o.delivery_charge, o.grand_total, o.delivery_code, o.cancel_reason,
-                       o.confirmed_at, o.delivered_at,
+                       o.confirmed_at, o.out_for_delivery_at, r.latitude AS shop_lat, r.longitude AS shop_lng,
+                       CAST(o.delivery_address_snapshot->>'$.latitude' AS DOUBLE) AS lat,
+                       CAST(o.delivery_address_snapshot->>'$.longitude' AS DOUBLE) AS lng, o.delivered_at,
                        (SELECT p.id FROM photos p WHERE p.order_id = o.id AND p.kind = 'DELIVERY') AS delivery_photo_id,
                        f.rating, f.remarks AS rating_remarks,
                        o.delivered_at + INTERVAL :hours HOUR AS support_until, c.id AS complaint_id
@@ -474,18 +478,10 @@ public class OrderService {
                 .param(id).query(OrderDtos.Event.class).list();
         return new OrderDtos.Order(h.id(), h.orderNo(), h.customerId(), h.customerName(), h.customerMobile(), formatAddress(h.snapshot()),
                 h.retailerId(), h.shopName(), h.shopMobile(), h.status(), h.paymentMethod(), h.paymentStatus(), h.itemsTotal(),
-                h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(), expectedAt(h.confirmedAt()), h.deliveredAt(), h.deliveryPhotoId(),
+                h.deliveryCharge(), h.grandTotal(), h.deliveryCode(), h.cancelReason(), h.confirmedAt(),
+                times.expectedAt(h.status(), h.confirmedAt(), h.outForDeliveryAt(), Geo.km(h.shopLat(), h.shopLng(), h.lat(), h.lng())),
+                h.deliveredAt(), h.deliveryPhotoId(),
                 h.rating(), h.ratingRemarks(), h.supportUntil(), h.complaintId(), lines, tl);
-    }
-
-    private static final Pattern TIME = Pattern.compile("(\\d{1,3})\\s*(min|मिनट|h|घंट)", Pattern.CASE_INSENSITIVE);
-
-    /** Latest time promised by the owner's delivery text, such as "30-60 min" or "2 hours"; null when it names no time. */
-    private LocalDateTime expectedAt(LocalDateTime confirmedAt) {
-        Matcher m = TIME.matcher(settings.get("expected_delivery_text", ""));
-        if (confirmedAt == null || !m.find()) return null;
-        boolean hours = m.group(2).equalsIgnoreCase("h") || m.group(2).equals("घंट");
-        return confirmedAt.plusMinutes(Long.parseLong(m.group(1)) * (hours ? 60 : 1));
     }
 
     public OrderDtos.Order getForCustomer(long id, long customerId) {
