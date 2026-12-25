@@ -21,7 +21,8 @@ public class ShopCashControllers {
     public static class Retailer {
         private final ShopCashService svc;
         private final ShopLedger ledger;
-        public Retailer(ShopCashService svc, ShopLedger ledger) { this.svc = svc; this.ledger = ledger; }
+        private final ShopCutService cuts;
+        public Retailer(ShopCashService svc, ShopLedger ledger, ShopCutService cuts) { this.svc = svc; this.ledger = ledger; this.cuts = cuts; }
 
         @GetMapping
         public ShopCashService.Shop mine() { return svc.shop(AuthUser.current().requireRetailer()); }
@@ -32,6 +33,9 @@ public class ShopCashControllers {
             int l = Page.limit(size);
             return ledger.entries(account, AuthUser.current().requireRetailer(), l, Page.offset(page, l));
         }
+
+        @GetMapping("/cut")
+        public ShopCutService.Cut cut() { return cuts.get(AuthUser.current().requireRetailer()); }
 
         @GetMapping("/handovers")
         public List<ShopCashService.Handover> handovers(@RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
@@ -62,7 +66,8 @@ public class ShopCashControllers {
     public static class Admin {
         private final ShopCashService svc;
         private final ShopLedger ledger;
-        public Admin(ShopCashService svc, ShopLedger ledger) { this.svc = svc; this.ledger = ledger; }
+        private final ShopCutService cuts;
+        public Admin(ShopCashService svc, ShopLedger ledger, ShopCutService cuts) { this.svc = svc; this.ledger = ledger; this.cuts = cuts; }
 
         @GetMapping
         public ShopCashService.Overview overview() { return svc.overview(); }
@@ -82,6 +87,22 @@ public class ShopCashControllers {
                                                         @RequestParam(required = false) Integer size) {
             int l = Page.limit(size);
             return svc.handovers(retailerId, l, Page.offset(page, l));
+        }
+
+        @GetMapping("/shops/{retailerId}/cut")
+        public ShopCutService.Cut cut(@PathVariable long retailerId) { return cuts.get(retailerId); }
+
+        @PutMapping("/shops/{retailerId}/cut")
+        @PreAuthorize("hasRole('ADMIN')")
+        public ShopCutService.Cut setCut(@PathVariable long retailerId, @Valid @RequestBody ShopCutService.CutReq r) {
+            return cuts.set(retailerId, r, AuthUser.current().id());
+        }
+
+        @PostMapping("/shops/{retailerId}/cut/paid")
+        @ResponseStatus(HttpStatus.CREATED)
+        public ShopCutService.Cut cutPaid(@PathVariable long retailerId, @RequestHeader(name = "Idempotency-Key", required = false) String key,
+                                          @Valid @RequestBody ShopCashService.GiveReq r) {
+            return cuts.pay(retailerId, key, r, AuthUser.current().id());
         }
 
         @PostMapping("/shops/{retailerId}/received")

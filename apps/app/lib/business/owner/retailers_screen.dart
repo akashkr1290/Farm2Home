@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../location/location_field.dart';
 import '../../location/place.dart';
 import '../common/form_fields.dart';
+import '../common/shop_cash.dart';
 import '../common/new_password.dart';
 
 /// Retail shops: add, edit, activate/deactivate and logins (FR-001..FR-004).
@@ -114,6 +115,17 @@ class _RetailerDetailScreenState extends State<RetailerDetailScreen> {
                   label: Text(context.tr('call')),
                   onPressed: () => launchUrl(Uri(scheme: 'tel', path: r.contactMobile)),
                 ),
+                if (owner)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.account_balance_wallet_outlined),
+                    label: Text(context.tr('cash.andCut')),
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => ShopCashScreen(shopId: r.id, shopName: r.shopName),
+                      ),
+                    ),
+                  ),
                 if (owner)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.edit),

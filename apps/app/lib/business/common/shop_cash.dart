@@ -6,12 +6,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../photo.dart';
 import 'form_fields.dart';
+import 'shop_cut.dart';
 
 typedef _Json = Map<String, dynamic>;
 
-String _newKey() => '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+/// The shop, its entries, the money it has given and its cut.
+typedef _Account = (_Json, List<_Json>, List<_Json>, _Json);
 
-String _amountInput(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(2);
+/// The same key is sent with every try of one payment, so that it is never saved twice.
+String newMoneyKey() => '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(1 << 30)}';
+
+/// Rupees as text for an input: "250" or "250.50".
+String amountInput(double v) => v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(2);
 
 /// Typed rupees above zero with at most two decimals, otherwise null.
 double? parseMoney(String text) {
@@ -37,21 +43,22 @@ class ShopCashScreen extends StatefulWidget {
 
 class _ShopCashScreenState extends State<ShopCashScreen> {
   static const _pageSize = 50;
-  final _view = GlobalKey<AsyncViewState<(_Json, List<_Json>, List<_Json>)>>();
+  final _view = GlobalKey<AsyncViewState<_Account>>();
   int _pages = 1;
 
   bool get _own => widget.shopId == null;
   String get _base => _own ? '/retailer/cash' : '/admin/cash/shops/${widget.shopId}';
 
-  Future<Fetched<(_Json, List<_Json>, List<_Json>)>> _load() async {
+  Future<Fetched<_Account>> _load() async {
     final api = context.api;
     Future<Fetched<List<_Json>>> rows(String path, int page, int size) =>
         api.getCached('$_base/$path', (j) => (j as List).cast<_Json>(), query: {'page': page, 'size': size});
     final shop = api.getCached(_base, (j) => j as _Json);
     final given = rows('handovers', 0, 100);
     final entries = Future.wait([for (var p = 0; p < _pages; p++) rows('entries', p, _pageSize)]);
-    final (s, g, e) = await (shop, given, entries).wait;
-    return Fetched((s.data, [for (final p in e) ...p.data], g.data), offlineSince: s.offlineSince);
+    final cut = api.getCached('$_base/cut', (j) => j as _Json);
+    final (s, g, e, c) = await (shop, given, entries, cut).wait;
+    return Fetched((s.data, [for (final p in e) ...p.data], g.data, c.data), offlineSince: s.offlineSince);
   }
 
   Future<void> _open(Widget screen) async {
@@ -63,11 +70,11 @@ class _ShopCashScreenState extends State<ShopCashScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(widget.shopName ?? context.tr('cash.mine'))),
-    body: AsyncView<(_Json, List<_Json>, List<_Json>)>(
+    body: AsyncView<_Account>(
       key: _view,
       load: _load,
       builder: (context, data) {
-        final (shop, entries, given) = data;
+        final (shop, entries, given, cut) = data;
         final left = asDouble(shop['balance']), onTheWay = asDouble(shop['onTheWay']);
         final more = entries.length == _pages * _pageSize;
         // Money that did not arrive changes nothing in the account, but stays visible at its time.
@@ -102,12 +109,32 @@ class _ShopCashScreenState extends State<ShopCashScreen> {
             ),
             if (left > onTheWay)
               Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: FilledButton(
                   onPressed: () => _open(GiveMoneyScreen(max: left - onTheWay, shopId: widget.shopId)),
                   child: Text(context.tr(_own ? 'cash.give' : 'cash.took')),
                 ),
               ),
+            Card(
+              child: ListTile(
+                leading: Icon(Icons.percent, color: SoftColors.goldDark),
+                title: Text(context.tr(_own ? 'cut.mine' : 'cut.title')),
+                subtitle: Text(cutText(context, cut)),
+                trailing: Text(
+                  money(asDouble(cut['due'])),
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SoftColors.ink),
+                ),
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ShopCutScreen(shopId: widget.shopId, shopName: widget.shopName),
+                    ),
+                  );
+                  _view.currentState?.reload();
+                },
+              ),
+            ),
             if (given.any((h) => h['status'] == 'SENT')) ...[
               SectionTitle(context.tr(_own ? 'cash.waiting' : 'cash.check')),
               for (final h in given)
@@ -196,23 +223,26 @@ class CashCard extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    child: GlowCard(
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label),
-                Text(money(amount), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
-                for (final l in lines) Text(l, style: const TextStyle(fontSize: 13)),
-              ],
+  Widget build(BuildContext context) => Semantics(
+    button: onTap != null,
+    child: GestureDetector(
+      onTap: onTap,
+      child: GlowCard(
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label),
+                  Text(money(amount), style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800)),
+                  for (final l in lines) Text(l, style: const TextStyle(fontSize: 13)),
+                ],
+              ),
             ),
-          ),
-          if (onTap != null) const Icon(Icons.chevron_right),
-        ],
+            if (onTap != null) const Icon(Icons.chevron_right),
+          ],
+        ),
       ),
     ),
   );
@@ -395,12 +425,36 @@ class _LessDialogState extends State<_LessDialog> {
   }
 }
 
-/// Rupees with paise.
+/// Cash, or UPI and bank.
+class MoneyModeChips extends StatelessWidget {
+  const MoneyModeChips(this.value, {super.key, required this.onChanged});
+  final String value;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    children: [
+      for (final m in const ['CASH', 'UPI'])
+        ChoiceChip(label: Text(context.tr('cash.mode.$m')), selected: value == m, onSelected: (_) => onChanged(m)),
+    ],
+  );
+}
+
+/// Rupees with paise; without [rupees] a plain number.
 class MoneyField extends StatelessWidget {
-  const MoneyField(this.controller, this.labelKey, {super.key, this.autofocus = false, required this.onChanged});
+  const MoneyField(
+    this.controller,
+    this.labelKey, {
+    super.key,
+    this.autofocus = false,
+    this.rupees = true,
+    required this.onChanged,
+  });
   final TextEditingController controller;
   final String labelKey;
   final bool autofocus;
+  final bool rupees;
   final VoidCallback onChanged;
 
   @override
@@ -409,7 +463,7 @@ class MoneyField extends StatelessWidget {
     autofocus: autofocus,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-    decoration: InputDecoration(labelText: context.tr(labelKey), prefixText: '₹ '),
+    decoration: InputDecoration(labelText: context.tr(labelKey), prefixText: rupees ? '₹ ' : null),
     onChanged: (_) => onChanged(),
   );
 }
@@ -425,9 +479,9 @@ class GiveMoneyScreen extends StatefulWidget {
 }
 
 class _GiveMoneyScreenState extends State<GiveMoneyScreen> {
-  late final _amount = TextEditingController(text: _amountInput(widget.max));
+  late final _amount = TextEditingController(text: amountInput(widget.max));
   final _reference = TextEditingController();
-  final _key = _newKey();
+  final _key = newMoneyKey();
   String _mode = 'CASH';
   Uint8List? _photo;
   bool _saving = false;
@@ -484,17 +538,7 @@ class _GiveMoneyScreenState extends State<GiveMoneyScreen> {
                   MoneyField(_amount, 'cash.howMuch', onChanged: () => setState(() {})),
                   if (tooMuch)
                     Text(context.tr('cash.max', {'x': money(widget.max)}), style: TextStyle(color: SoftColors.bad)),
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      for (final m in const ['CASH', 'UPI'])
-                        ChoiceChip(
-                          label: Text(context.tr('cash.mode.$m')),
-                          selected: _mode == m,
-                          onSelected: (_) => setState(() => _mode = m),
-                        ),
-                    ],
-                  ),
+                  MoneyModeChips(_mode, onChanged: (m) => setState(() => _mode = m)),
                   if (_mode == 'UPI')
                     TextField(
                       controller: _reference,

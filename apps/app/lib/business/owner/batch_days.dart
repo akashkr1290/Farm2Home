@@ -242,7 +242,7 @@ class _BatchDayScreenState extends State<BatchDayScreen> {
                   trailing: Text(
                     _sum(context, s, (r) => asInt(r['sent'])),
                     textAlign: TextAlign.end,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SoftColors.ink),
                   ),
                   onTap: () => Navigator.push(
                     context,

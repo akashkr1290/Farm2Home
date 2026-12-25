@@ -1,5 +1,6 @@
 package com.edids.counter;
 
+import com.edids.cash.ShopCutService;
 import com.edids.cash.ShopLedger;
 import com.edids.cash.ShopLedger.Account;
 import com.edids.catalog.BaseUnit;
@@ -32,10 +33,11 @@ public class CounterSaleService {
     private final NotificationService notify;
     private final BusinessDays days;
     private final ShopLedger ledger;
+    private final ShopCutService cuts;
 
     public CounterSaleService(JdbcClient db, InventoryService inv, CatalogService catalog, NotificationService notify, BusinessDays days,
-                              ShopLedger ledger) {
-        this.db = db; this.inv = inv; this.catalog = catalog; this.notify = notify; this.days = days; this.ledger = ledger;
+                              ShopLedger ledger, ShopCutService cuts) {
+        this.db = db; this.inv = inv; this.catalog = catalog; this.notify = notify; this.days = days; this.ledger = ledger; this.cuts = cuts;
     }
 
     public record ItemReq(@NotNull Long productId, @NotBlank String saleUnit, @NotNull @Min(1) @Max(10_000) Integer unitCount) {}
@@ -122,6 +124,7 @@ public class CounterSaleService {
         });
         Sale s = get(id, retailerId);
         if ("CASH".equals(r.payMode())) ledger.add(Account.CASH, retailerId, "COUNTER", grand, id, s.saleNo());
+        cuts.counterSale(id, retailerId, s.saleNo());
         if (discount.signum() > 0)
             notify.toOwners("PAYMENT_DISCOUNT", s.shopName() + " gave ₹" + discount.toPlainString() + " discount",
                     s.saleNo() + ": ₹" + total.toPlainString() + " sold for ₹" + grand.toPlainString(), REF, id);
@@ -140,6 +143,7 @@ public class CounterSaleService {
         inv.takeBack(from, Ref.of(REF, id), reason, userId);
         db.sql("UPDATE counter_sales SET status = 'CANCELLED', cancel_reason = ?, cancelled_at = NOW(3) WHERE id = ?").params(reason.trim(), id).update();
         ledger.takeBack(Account.CASH, "COUNTER", id, "COUNTER_CANCELLED");
+        ledger.takeBack(Account.CUT, "COUNTER", id, "COUNTER_CANCELLED");
         notify.toOwners("PAYMENT_SALE_CANCELLED", s.shopName() + " cancelled a counter sale",
                 s.saleNo() + " · ₹" + s.grandTotal().toPlainString() + " · " + reason.trim(), REF, id);
         return get(id, retailerId);

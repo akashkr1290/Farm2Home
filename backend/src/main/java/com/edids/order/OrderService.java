@@ -1,5 +1,6 @@
 package com.edids.order;
 
+import com.edids.cash.ShopCutService;
 import com.edids.catalog.BaseUnit;
 import com.edids.catalog.CatalogService;
 import com.edids.complaint.ComplaintService;
@@ -52,9 +53,13 @@ public class OrderService {
     private final BusinessDays days;
     private final SecureRandom random = new SecureRandom();
 
+    private final ShopCutService cuts;
+
     public OrderService(JdbcClient db, InventoryService inv, AssignmentService assign, PaymentService payments,
                         NotificationService notify, SettingsService settings, ObjectMapper json, PhotoService photos,
-                        DeliveryChargeService charges, CatalogService catalog, DeliveryTimeService times, BusinessDays days) {
+                        DeliveryChargeService charges, CatalogService catalog, DeliveryTimeService times, BusinessDays days,
+                        ShopCutService cuts) {
+        this.cuts = cuts;
         this.days = days; this.times = times; this.catalog = catalog; this.db = db; this.inv = inv; this.assign = assign; this.payments = payments;
         this.notify = notify; this.settings = settings; this.json = json; this.photos = photos; this.charges = charges;
     }
@@ -303,6 +308,7 @@ public class OrderService {
     private void delivered(O o, long userId, String role, String remarks) {
         inv.sell(allocations(o.id()), Ref.of("ORDER", o.id()), userId);
         setStatus(o.id(), o.status(), DELIVERED, userId, role, remarks);
+        cuts.orderDelivered(o.id(), o.retailerId(), o.orderNo());
         db.sql("UPDATE deliveries SET delivered_at = NOW(3), remarks = ? WHERE order_id = ? AND attempt_no = ?")
                 .params(remarks, o.id(), currentAttempt(o.id())).update();
         notify.toUser(o.customerId(), "DELIVERED", "Delivered", "Order " + o.orderNo() + " delivered. Thank you!", "ORDER", o.id());

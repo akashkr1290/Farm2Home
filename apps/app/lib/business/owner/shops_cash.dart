@@ -55,7 +55,10 @@ class _ShopsCashScreenState extends State<ShopsCashScreen> {
                 'x': money(asDouble(s['lastAmount'])),
               }),
       ),
-      trailing: Text(money(asDouble(s['balance'])), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      trailing: Text(
+        money(asDouble(s['balance'])),
+        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: SoftColors.ink),
+      ),
       onTap: () async {
         await Navigator.push(
           context,

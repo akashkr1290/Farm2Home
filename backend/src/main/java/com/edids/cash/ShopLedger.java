@@ -10,8 +10,8 @@ import java.util.List;
 /** Money between the shops and the owner, as rows that are only ever added. */
 @Component
 public class ShopLedger {
-    /** CASH: the owner's money that is with the shop. */
-    public enum Account { CASH }
+    /** CASH: the owner's money that is with the shop. CUT: the shop's share of its sales that the owner has to pay. */
+    public enum Account { CASH, CUT }
 
     /** {@code left} is the balance after this row; mode, sent, note and photo are known for money given to the owner. */
     public record Entry(long id, String type, BigDecimal amount, BigDecimal left, Long refId, String refNo, String mode, BigDecimal sent,
@@ -45,7 +45,7 @@ public class ShopLedger {
                 SELECT l.id, l.type, l.amount, l.bal AS `left`, l.ref_id, l.ref_no, h.mode, h.amount AS sent, h.owner_note AS note,
                        h.photo_file IS NOT NULL AS has_photo, l.created_at
                 FROM (SELECT *, SUM(amount) OVER (ORDER BY id) AS bal FROM shop_ledger WHERE account = :a AND retailer_id = :r) l
-                LEFT JOIN cash_handovers h ON l.type = 'HANDOVER' AND h.id = l.ref_id
+                LEFT JOIN cash_handovers h ON l.account = 'CASH' AND l.type = 'HANDOVER' AND h.id = l.ref_id
                 ORDER BY l.id DESC LIMIT :l OFFSET :o""")
                 .param("a", a.name()).param("r", retailerId).param("l", limit).param("o", offset).query(Entry.class).list();
     }

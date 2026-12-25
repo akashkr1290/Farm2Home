@@ -10,6 +10,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** The owner's cash that is with a shop. */
 class ShopCashTests extends IntegrationTestBase {
@@ -120,5 +121,32 @@ class ShopCashTests extends IntegrationTestBase {
         decide(cash.get("id").asLong(), "{\"received\":true}", 200);
         assertThat(balance()).isZero();
         assertThat(get(MINE + "/entries", shopToken, 200).get(0).get("refNo")).isEqualTo(d.get("dispatchNo"));
+    }
+
+    @Test
+    void theShopsCutOfEverySale() throws Exception {
+        String adminToken = token(user("ADMIN", mobile(), null), "ADMIN", null), cut = admin + "/cut";
+        sell(10, "CASH"); // before a cut is set
+        assertThat(get(cut, ownerToken, 200).has("kind")).isFalse();
+        json(put(cut), ownerToken, "{\"kind\":\"PERCENT\",\"rate\":5}", 403);
+        json(put(cut), adminToken, "{\"kind\":\"PERCENT\",\"rate\":101}", 400);
+        json(put(cut), adminToken, "{\"kind\":\"PERCENT\",\"rate\":5}", 200);
+        sell(20, "UPI"); // 10.00
+        JsonNode wrong = sell(20, "CASH");
+        json(post("/api/v1/retailer/counter-sales/" + wrong.get("id").asLong() + "/cancel"), shopToken, "{\"reason\":\"Wrong\"}", 200);
+        json(put(cut), adminToken, "{\"kind\":\"PIECE\",\"rate\":0.25}", 200);
+        Customer c = customer(pin, lat, 88.5);
+        JsonNode o = om.readTree(order(c, product, 10, "COD").getResponse().getContentAsString());
+        deliver(shopToken, o.get("id").asLong(), o.get("deliveryCode").asText()); // 2.50
+        json(put(cut), adminToken, "{\"kind\":\"TRAY\",\"rate\":6}", 200);
+        sell(45, "CASH"); // 9.00
+        assertThat(get(MINE + "/cut", shopToken, 200).get("due").asDouble()).isEqualTo(21.5);
+
+        json(post(cut + "/paid").header("Idempotency-Key", "a"), ownerToken, "{\"amount\":22,\"mode\":\"CASH\"}", 422);
+        for (int i = 0; i < 2; i++)
+            assertThat(json(post(cut + "/paid").header("Idempotency-Key", "a"), ownerToken, "{\"amount\":20,\"mode\":\"CASH\"}", 201)
+                    .get("due").asDouble()).isEqualTo(1.5);
+        assertThat(get(MINE + "/entries?account=CUT", shopToken, 200).findValuesAsText("type"))
+                .containsExactly("PAID", "COUNTER", "DELIVERY", "COUNTER_CANCELLED", "COUNTER", "COUNTER");
     }
 }
