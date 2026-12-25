@@ -25,6 +25,11 @@ class _RetailerHomeState extends State<RetailerHome> {
   int _tab = 0;
   final _counter = GlobalKey<CounterScreenState>();
 
+  void _show(int tab) {
+    setState(() => _tab = tab);
+    if (tab == 1) _counter.currentState?.reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -34,21 +39,22 @@ class _RetailerHomeState extends State<RetailerHome> {
       const ReceiveScreen(),
       const RetailerMoreScreen(),
     ];
-    return Scaffold(
-      body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: SoftNavBar(
-        index: _tab,
-        onTap: (i) {
-          setState(() => _tab = i);
-          if (i == 1) _counter.currentState?.reload();
-        },
-        items: [
-          (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
-          (Icons.point_of_sale, context.tr('counter.tab')),
-          (Icons.inventory_2_outlined, context.tr('rt.stock')),
-          (Icons.local_shipping_outlined, context.tr('rt.receiveTab')),
-          (Icons.menu, context.tr('owner.tab.more')),
-        ],
+    return TabBack(
+      index: _tab,
+      onBack: _show,
+      child: Scaffold(
+        body: IndexedStack(index: _tab, children: pages),
+        bottomNavigationBar: SoftNavBar(
+          index: _tab,
+          onTap: _show,
+          items: [
+            (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
+            (Icons.point_of_sale, context.tr('counter.tab')),
+            (Icons.inventory_2_outlined, context.tr('rt.stock')),
+            (Icons.local_shipping_outlined, context.tr('rt.receiveTab')),
+            (Icons.menu, context.tr('owner.tab.more')),
+          ],
+        ),
       ),
     );
   }

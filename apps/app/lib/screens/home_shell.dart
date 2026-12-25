@@ -37,20 +37,24 @@ class _HomeShellState extends State<HomeShell> {
       OrdersScreen(key: _orders),
       const AccountScreen(),
     ];
-    return Scaffold(
-      extendBody: true,
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(index: _tab, children: pages),
-      ),
-      bottomNavigationBar: SoftNavBar(
-        index: _tab,
-        onTap: _show,
-        items: [
-          (Icons.egg_outlined, context.tr('tab.shop')),
-          (Icons.receipt_long_outlined, context.tr('tab.orders')),
-          (Icons.person_outline, context.tr('tab.account')),
-        ],
+    return TabBack(
+      index: _tab,
+      onBack: _show,
+      child: Scaffold(
+        extendBody: true,
+        body: SafeArea(
+          bottom: false,
+          child: IndexedStack(index: _tab, children: pages),
+        ),
+        bottomNavigationBar: SoftNavBar(
+          index: _tab,
+          onTap: _show,
+          items: [
+            (Icons.egg_outlined, context.tr('tab.shop')),
+            (Icons.receipt_long_outlined, context.tr('tab.orders')),
+            (Icons.person_outline, context.tr('tab.account')),
+          ],
+        ),
       ),
     );
   }

@@ -39,17 +39,21 @@ class _OwnerHomeState extends State<OwnerHome> {
       const StockScreen(),
       const OwnerMoreScreen(),
     ];
-    return Scaffold(
-      body: IndexedStack(index: _tab, children: pages),
-      bottomNavigationBar: SoftNavBar(
-        index: _tab,
-        onTap: (i) => setState(() => _tab = i),
-        items: [
-          (Icons.dashboard_outlined, context.tr('owner.tab.home')),
-          (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
-          (Icons.inventory_2_outlined, context.tr('owner.tab.stock')),
-          (Icons.menu, context.tr('owner.tab.more')),
-        ],
+    return TabBack(
+      index: _tab,
+      onBack: (i) => setState(() => _tab = i),
+      child: Scaffold(
+        body: IndexedStack(index: _tab, children: pages),
+        bottomNavigationBar: SoftNavBar(
+          index: _tab,
+          onTap: (i) => setState(() => _tab = i),
+          items: [
+            (Icons.dashboard_outlined, context.tr('owner.tab.home')),
+            (Icons.receipt_long_outlined, context.tr('owner.tab.orders')),
+            (Icons.inventory_2_outlined, context.tr('owner.tab.stock')),
+            (Icons.menu, context.tr('owner.tab.more')),
+          ],
+        ),
       ),
     );
   }
