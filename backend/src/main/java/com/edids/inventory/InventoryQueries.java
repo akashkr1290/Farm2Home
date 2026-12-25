@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -71,6 +72,52 @@ public class InventoryQueries {
                 JOIN retailers r ON r.id = ri.retailer_id
                 WHERE b.status = 'ACTIVE' AND b.best_before_date > CURDATE() AND ri.on_hand_qty > ri.reserved_qty + ri.blocked_qty
                 ORDER BY b.best_before_date, p.name, r.shop_name""").query(ShopBatchRow.class).list();
+    }
+
+    /** One item of a collection day: how much came in, was sent to shops and is still at the farm. */
+    public record DayRow(LocalDate day, long productId, String productName, String nameHi, BaseUnit baseUnit, int collected, int sent, int atFarm) {}
+
+    /** What one shop got of one item of a day. */
+    public record DayShopRow(long retailerId, String shopName, String productName, String nameHi, BaseUnit baseUnit, int sent) {}
+
+    /** One item of a delivery to a shop, only from the batches of the day. The received numbers are null until the shop counts. */
+    public record DayDelivery(long dispatchId, String dispatchNo, String status, LocalDateTime dispatchedAt, LocalDateTime receivedAt, String productName,
+                              String nameHi, BaseUnit baseUnit, int sent, Integer received, Integer damaged, Integer missing) {}
+
+    private static final String SENT = "d.status NOT IN ('DRAFT', 'CANCELLED')";
+
+    /** Newest day first; up to 120 days. With a status only batches in that status are counted. */
+    public List<DayRow> batchDays(LocalDate from, String status) {
+        return db.sql("""
+                SELECT b.collection_date AS day, p.id AS product_id, p.name AS product_name, p.name_hi, p.base_unit, SUM(b.initial_qty) AS collected,
+                       SUM((SELECT COALESCE(SUM(i.dispatched_qty), 0) FROM stock_dispatch_items i JOIN stock_dispatches d ON d.id = i.dispatch_id
+                            WHERE i.batch_id = b.id AND %s)) AS sent,
+                       SUM(f.on_hand_qty) AS at_farm
+                FROM egg_batches b JOIN products p ON p.id = b.product_id JOIN farm_inventory f ON f.batch_id = b.id
+                JOIN (SELECT DISTINCT collection_date FROM egg_batches WHERE (:f IS NULL OR collection_date >= :f) AND (:s IS NULL OR status = :s)
+                      ORDER BY collection_date DESC LIMIT 120) x ON x.collection_date = b.collection_date
+                WHERE (:s IS NULL OR b.status = :s)
+                GROUP BY b.collection_date, p.id ORDER BY b.collection_date DESC, p.name""".formatted(SENT))
+                .param("f", from).param("s", status).query(DayRow.class).list();
+    }
+
+    public List<DayShopRow> batchDayShops(LocalDate day) {
+        return db.sql("""
+                SELECT r.id AS retailer_id, r.shop_name, p.name AS product_name, p.name_hi, p.base_unit, SUM(i.dispatched_qty) AS sent
+                FROM stock_dispatch_items i JOIN stock_dispatches d ON d.id = i.dispatch_id JOIN egg_batches b ON b.id = i.batch_id
+                JOIN products p ON p.id = i.product_id JOIN retailers r ON r.id = d.retailer_id
+                WHERE b.collection_date = ? AND %s GROUP BY r.id, p.id ORDER BY r.shop_name, r.id, p.name""".formatted(SENT))
+                .param(day).query(DayShopRow.class).list();
+    }
+
+    public List<DayDelivery> batchDayDeliveries(LocalDate day, long retailerId) {
+        return db.sql("""
+                SELECT d.id AS dispatch_id, d.dispatch_no, d.status, d.dispatched_at, d.received_at, p.name AS product_name, p.name_hi, p.base_unit,
+                       SUM(i.dispatched_qty) AS sent, SUM(i.received_qty) AS received, SUM(i.damaged_qty) AS damaged, SUM(i.short_qty) AS missing
+                FROM stock_dispatch_items i JOIN stock_dispatches d ON d.id = i.dispatch_id JOIN egg_batches b ON b.id = i.batch_id
+                JOIN products p ON p.id = i.product_id
+                WHERE b.collection_date = ? AND d.retailer_id = ? AND %s GROUP BY d.id, p.id ORDER BY d.id DESC, p.name""".formatted(SENT))
+                .params(day, retailerId).query(DayDelivery.class).list();
     }
 
     public List<Map<String, Object>> ledger(String type, Long retailerId, Long batchId, int limit, int offset) {

@@ -3,11 +3,13 @@ package com.edids.inventory;
 import com.edids.common.Page;
 import com.edids.security.AuthUser;
 import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -27,8 +29,27 @@ public class AdminInventoryController {
 
     @GetMapping("/batches")
     public List<InventoryService.Batch> batches(@RequestParam(required = false) Long productId,
-                                                @RequestParam(required = false) String status) {
-        return inv.batches(productId, status);
+                                                @RequestParam(required = false) String status,
+                                                @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
+        return inv.batches(productId, status, day);
+    }
+
+    /** Batches by collection day. */
+    @GetMapping("/batches/days")
+    public List<InventoryQueries.DayRow> batchDays(@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                                   @RequestParam(required = false) String status) {
+        return q.batchDays(from, status);
+    }
+
+    @GetMapping("/batches/days/{day}/shops")
+    public List<InventoryQueries.DayShopRow> batchDayShops(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day) {
+        return q.batchDayShops(day);
+    }
+
+    @GetMapping("/batches/days/{day}/shops/{retailerId}")
+    public List<InventoryQueries.DayDelivery> batchDayDeliveries(@PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate day,
+                                                                 @PathVariable long retailerId) {
+        return q.batchDayDeliveries(day, retailerId);
     }
 
     @GetMapping("/batches/{id}")

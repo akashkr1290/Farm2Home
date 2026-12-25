@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/form_fields.dart';
+import 'batch_days.dart';
 import 'shops_stock.dart';
 
 /// Farm stock, batches and shop stock (FR-008..FR-013).
@@ -76,85 +77,6 @@ class _FarmTab extends StatelessWidget {
               ),
             ),
           ),
-      ],
-    ),
-  );
-}
-
-/// Batches with collection and best-before dates; tap for actions.
-class BatchesTab extends StatefulWidget {
-  const BatchesTab({super.key});
-
-  @override
-  State<BatchesTab> createState() => _BatchesTabState();
-}
-
-class _BatchesTabState extends State<BatchesTab> {
-  final _view = GlobalKey<AsyncViewState<List<Batch>>>();
-  String? _status = 'ACTIVE';
-
-  Future<void> _push(Widget screen) async {
-    final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => screen));
-    if (changed == true) _view.currentState?.reload();
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: FloatingActionButton.extended(
-      onPressed: () => _push(const BatchFormScreen()),
-      icon: const Icon(Icons.add),
-      label: Text(context.tr('batch.add')),
-    ),
-    body: Column(
-      children: [
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              for (final s in const [null, 'ACTIVE', 'BLOCKED', 'EXPIRED', 'CLOSED'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: ChoiceChip(
-                    label: Text(s == null ? context.tr('all') : context.tr('bstatus.$s')),
-                    selected: _status == s,
-                    onSelected: (_) {
-                      setState(() => _status = s);
-                      _view.currentState?.reload();
-                    },
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Expanded(
-          child: AsyncView<List<Batch>>(
-            key: _view,
-            load: () =>
-                context.api.getCached('/admin/batches', (j) => asList(j, Batch.fromJson), query: {'status': _status}),
-            isEmpty: (l) => l.isEmpty,
-            builder: (context, list) => ListView(
-              padding: const EdgeInsets.only(bottom: 88),
-              children: [
-                for (final b in list)
-                  Card(
-                    child: ListTile(
-                      title: Text('${b.productName} · ${b.batchCode}'),
-                      subtitle: Text(
-                        '${context.tr('batch.collected')}: ${dateText(b.collectionDate)}\n'
-                        '${context.tr('batch.bestBefore')}: ${dateText(b.bestBeforeDate)}'
-                        '${b.bestBeforeDate == null ? '' : ' (${context.tr('batch.daysLeft', {'n': daysLeft(b.bestBeforeDate!)})})'}\n'
-                        '${context.tr('stock.available')}: ${qtyText(context, b.farmAvailable, b.baseUnit)} · ${context.tr('dash.inTransit')}: ${qtyText(context, b.farmInTransit, b.baseUnit)}',
-                      ),
-                      isThreeLine: true,
-                      trailing: StatusChip(b.status, prefix: 'bstatus'),
-                      onTap: () => _push(BatchDetailScreen(batch: b)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
     ),
   );
