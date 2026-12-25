@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -18,11 +19,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Delivery charge by time of day: a normal charge, other charges in time slots, and free delivery above an amount. */
+/**
+ * Delivery charge by time of day and distance: a normal charge or that of a time slot for the first km, an amount for every
+ * further km, and free delivery above an amount.
+ */
 @Service
 public class DeliveryChargeService {
     private static final int DAY = 24 * 60;
-    private static final String CHARGE = "delivery_charge", FREE_ABOVE = "free_delivery_above";
+    private static final String CHARGE = "delivery_charge", PER_KM = "delivery_charge_per_km", FREE_ABOVE = "free_delivery_above";
     private final JdbcClient db;
     private final SettingsService settings;
     private final Audit audit;
@@ -42,20 +46,27 @@ public class DeliveryChargeService {
         }
     }
 
-    /** {@code freeAbove} 0 means that delivery is never free. */
+    /** {@code freeAbove} 0 means that delivery is never free. Older apps send no {@code perKm}; it then stays as it is. */
     public record Charges(@NotNull @DecimalMin("0") @DecimalMax("9999") BigDecimal normalCharge,
+                          @DecimalMin("0") @DecimalMax("999") BigDecimal perKm,
                           @NotNull @DecimalMin("0") @DecimalMax("999999") BigDecimal freeAbove,
                           @NotNull @Size(max = 12) List<@Valid Slot> slots) {}
 
     /** What a delivery costs right now. The times are null when the normal charge applies. */
-    public record Now(BigDecimal charge, BigDecimal freeAbove, LocalTime from, LocalTime until) {
-        public BigDecimal forItems(BigDecimal itemsTotal) {
-            return freeAbove.signum() > 0 && itemsTotal.compareTo(freeAbove) >= 0 ? BigDecimal.ZERO : charge;
+    public record Now(BigDecimal firstKm, BigDecimal perKm, BigDecimal freeAbove, LocalTime from, LocalTime until) {
+        /** Every started km after the first one costs extra; the distance counts as the customer sees it, with one decimal. */
+        public BigDecimal forDistance(double km) {
+            BigDecimal more = BigDecimal.valueOf(km).setScale(1, RoundingMode.HALF_UP).subtract(BigDecimal.ONE).setScale(0, RoundingMode.CEILING);
+            return firstKm.add(perKm.multiply(more.max(BigDecimal.ZERO)));
+        }
+
+        public BigDecimal forOrder(BigDecimal itemsTotal, double km) {
+            return freeAbove.signum() > 0 && itemsTotal.compareTo(freeAbove) >= 0 ? BigDecimal.ZERO : forDistance(km);
         }
     }
 
     public Charges charges() {
-        return new Charges(settings.money(CHARGE, "20"), settings.money(FREE_ABOVE, "200"),
+        return new Charges(settings.money(CHARGE, "20"), settings.money(PER_KM, "0"), settings.money(FREE_ABOVE, "200"),
                 db.sql("SELECT start_time, end_time, charge FROM delivery_charge_slots ORDER BY start_time").query(Slot.class).list());
     }
 
@@ -64,8 +75,8 @@ public class DeliveryChargeService {
     Now at(LocalTime t) {
         Charges c = charges();
         return c.slots().stream().filter(s -> s.contains(t)).findFirst()
-                .map(s -> new Now(s.charge(), c.freeAbove(), s.startTime(), s.endTime()))
-                .orElseGet(() -> new Now(c.normalCharge(), c.freeAbove(), null, null));
+                .map(s -> new Now(s.charge(), c.perKm(), c.freeAbove(), s.startTime(), s.endTime()))
+                .orElseGet(() -> new Now(c.normalCharge(), c.perKm(), c.freeAbove(), null, null));
     }
 
     @Transactional
@@ -82,6 +93,8 @@ public class DeliveryChargeService {
         }
         Charges old = charges();
         db.sql("UPDATE settings SET value = ?, updated_by = ? WHERE setting_key = ?").params(c.normalCharge().toPlainString(), userId, CHARGE).update();
+        if (c.perKm() != null)
+            db.sql("UPDATE settings SET value = ?, updated_by = ? WHERE setting_key = ?").params(c.perKm().toPlainString(), userId, PER_KM).update();
         db.sql("UPDATE settings SET value = ?, updated_by = ? WHERE setting_key = ?").params(c.freeAbove().toPlainString(), userId, FREE_ABOVE).update();
         db.sql("DELETE FROM delivery_charge_slots").update();
         for (Slot s : slots)

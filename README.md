@@ -141,6 +141,7 @@ With `SMS_PROVIDER=log` the OTP is printed in the backend log (`[DEV-SMS] OTP fo
 |---|---|---|
 | `min_order_value` | 50.00 | OD-07 |
 | `free_delivery_above` / `delivery_charge` | 200.00 / 20.00 | OD-08 |
+| `delivery_charge_per_km` (every started km after the first) | 0 (off) | |
 | `max_units_per_item` | 50 | VR-09 |
 | `retailer_accept_timeout_min` | 5 | OD-03 |
 | `customer_cancel_until` | PREPARING | OD-04 |

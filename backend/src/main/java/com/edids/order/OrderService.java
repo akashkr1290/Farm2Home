@@ -79,11 +79,11 @@ public class OrderService {
         DeliveryChargeService.Now d = charges.now();
         var all = assign.eligible(lat, lng, false);
         if (all.isEmpty()) {
-            return new OrderDtos.Availability(false, null, null, null, null, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "NOT_SERVICEABLE");
+            return new OrderDtos.Availability(false, null, null, null, null, min, d.firstKm(), d.freeAbove(), d.from(), d.until(), List.of(), "NOT_SERVICEABLE");
         }
         var open = assign.eligible(lat, lng, true);
         if (open.isEmpty()) {
-            return new OrderDtos.Availability(false, null, null, null, null, min, d.charge(), d.freeAbove(), d.from(), d.until(), List.of(), "SHOP_CLOSED");
+            return new OrderDtos.Availability(false, null, null, null, null, min, d.firstKm(), d.freeAbove(), d.from(), d.until(), List.of(), "SHOP_CLOSED");
         }
         // show the nearest open shop that has any stock; fall back to the nearest one
         AssignmentService.Candidate pick = open.getFirst();
@@ -109,7 +109,7 @@ public class OrderService {
                         avail.getOrDefault(rs.getLong("id"), 0), sizes.getOrDefault(rs.getLong("id"), List.of()),
                         BaseUnit.valueOf(rs.getString("base_unit"))))
                 .list();
-        return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), times.totalMinutes(pick.distanceKm()) + " min", min, d.charge(), d.freeAbove(), d.from(), d.until(), products, null);
+        return new OrderDtos.Availability(true, rid, pick.shopName(), round(pick.distanceKm()), times.totalMinutes(pick.distanceKm()) + " min", min, d.forDistance(pick.distanceKm()), d.freeAbove(), d.from(), d.until(), products, null);
     }
 
     // ------------------------------------------------------------------ placement
@@ -139,11 +139,6 @@ public class OrderService {
         }
         BigDecimal min = settings.money("min_order_value", "50");
         if (itemsTotal.compareTo(min) < 0) throw ApiException.unprocessable("BELOW_MINIMUM_ORDER", "Minimum order is ₹" + min);
-        BigDecimal charge = charges.now().forItems(itemsTotal);
-        if (req.expectedDeliveryCharge() != null && req.expectedDeliveryCharge().compareTo(charge) != 0)
-            throw ApiException.conflict("DELIVERY_CHARGE_CHANGED", "The delivery charge is now ₹" + charge.stripTrailingZeros().toPlainString() + ". Please check the new total.");
-        BigDecimal grand = itemsTotal.add(charge);
-
         var candidates = assign.eligible(a.latitude().doubleValue(), a.longitude().doubleValue(), true);
         if (candidates.isEmpty()) {
             boolean any = !assign.eligible(a.latitude().doubleValue(), a.longitude().doubleValue(), false).isEmpty();
@@ -166,6 +161,11 @@ public class OrderService {
             }
             throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_STOCK", "Not enough stock near you for this order", details);
         }
+
+        BigDecimal charge = charges.now().forOrder(itemsTotal, chosen.distanceKm());
+        if (req.expectedDeliveryCharge() != null && req.expectedDeliveryCharge().compareTo(charge) != 0)
+            throw ApiException.conflict("DELIVERY_CHARGE_CHANGED", "The delivery charge is now ₹" + charge.stripTrailingZeros().toPlainString() + ". Please check the new total.");
+        BigDecimal grand = itemsTotal.add(charge);
 
         var kh = new GeneratedKeyHolder();
         String code = String.format("%04d", random.nextInt(10_000));

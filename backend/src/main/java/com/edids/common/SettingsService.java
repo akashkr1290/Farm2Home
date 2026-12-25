@@ -13,7 +13,7 @@ import java.util.Set;
 @Service
 public class SettingsService {
     private static final Set<String> OWNER_KEYS =
-            Set.of("min_order_value", "delivery_charge", "free_delivery_above", "packing_minutes", "minutes_per_km");
+            Set.of("min_order_value", "delivery_charge", "delivery_charge_per_km", "free_delivery_above", "packing_minutes", "minutes_per_km");
     /** Whole minutes with the highest value that makes sense. */
     private static final Map<String, Integer> MINUTES = Map.of("packing_minutes", 180, "minutes_per_km", 60);
 

@@ -2,7 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Normal delivery charge, charges by time of day, and the free delivery limit.
+/// Normal delivery charge, the extra for distance, charges by time of day, and the free delivery limit.
 class DeliveryChargeScreen extends StatelessWidget {
   const DeliveryChargeScreen({super.key});
 
@@ -44,6 +44,7 @@ class _Form extends StatefulWidget {
 
 class _FormState extends State<_Form> {
   late double _normal = asDouble(widget.initial['normalCharge']);
+  late double _perKm = asDouble(widget.initial['perKm']);
   late double _free = asDouble(widget.initial['freeAbove']);
   late final List<_Slot> _slots = [
     for (final s in widget.initial['slots'] as List) _Slot.fromJson(s as Map<String, dynamic>),
@@ -103,6 +104,7 @@ class _FormState extends State<_Form> {
         '/admin/delivery-charges',
         body: {
           'normalCharge': _normal,
+          'perKm': _perKm,
           'freeAbove': _free,
           'slots': [for (final s in _slots) s.toJson()],
         },
@@ -148,6 +150,16 @@ class _FormState extends State<_Form> {
     padding: const EdgeInsets.all(8),
     children: [
       _single('dc.normal', 'dc.normalHint', _normal, (v) => _normal = v),
+      _single('dc.perKm', 'dc.perKmHint', _perKm, (v) => _perKm = v),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Text(
+          [
+            for (final km in [1, 2, 3, 5]) '$km km ${money(_normal + _perKm * (km - 1))}',
+          ].join(' · '),
+          style: TextStyle(color: SoftColors.muted, fontWeight: FontWeight.w600),
+        ),
+      ),
       SectionTitle(context.tr('dc.byTime')),
       Card(
         child: Padding(

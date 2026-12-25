@@ -59,6 +59,28 @@ class DeliveryChargeTests extends IntegrationTestBase {
     }
 
     @Test
+    void everyStartedKmAfterTheFirstCostsExtra() throws Exception {
+        String pin = pincode();
+        double lat = 27 + java.util.concurrent.ThreadLocalRandom.current().nextDouble(1, 40), km = 1 / 111.195;
+        long product = product("Far", 6);
+        batch(product, 200, LocalDate.now().plusDays(10));
+        long shop = retailer(pin, lat, 88.5);
+        stockShop(shop, product, 200);
+        Customer near = customer(pin, lat + 0.9 * km, 88.5), far = customer(pin, lat + 2.4 * km, 88.5);
+        json(put(URL), ownerToken, "{\"normalCharge\":20,\"perKm\":5,\"freeAbove\":200,\"slots\":[]}", 200);
+        try {
+            assertThat(place(near, product, "20", 201).get("deliveryCharge").asInt()).isEqualTo(20);
+            assertThat(get("/api/v1/customer/availability?addressId=" + far.addressId(), far.token(), 200).get("deliveryCharge").asInt()).isEqualTo(30);
+            assertThat(place(far, product, "20", 409).get("code").asText()).isEqualTo("DELIVERY_CHARGE_CHANGED");
+            assertThat(place(far, product, "30", 201).get("grandTotal").asInt()).isEqualTo(90);
+            assertThat(save("20", "60", "", 200).get("perKm").asInt()).isEqualTo(5); // an older owner app
+            assertThat(place(far, product, "0", 201).get("deliveryCharge").asInt()).isZero();
+        } finally {
+            db.sql("UPDATE settings SET value = '0' WHERE setting_key = 'delivery_charge_per_km'").update();
+        }
+    }
+
+    @Test
     void slotsCannotOverlap() throws Exception {
         LocalTime eight = LocalTime.of(20, 0), ten = LocalTime.of(22, 0), five = LocalTime.of(5, 0), four = LocalTime.of(4, 0), six = LocalTime.of(6, 0);
         save("20", "200", slot(eight, ten, 40) + "," + slot(ten, five, 60), 200);

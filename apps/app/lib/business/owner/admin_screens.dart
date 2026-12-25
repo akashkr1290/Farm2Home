@@ -125,7 +125,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   /// Edited in [DeliveryChargeScreen].
-  static const _ownScreen = {'delivery_charge', 'free_delivery_above'};
+  static const _ownScreen = {'delivery_charge', 'delivery_charge_per_km', 'free_delivery_above'};
   final _view = GlobalKey<AsyncViewState<Map<String, String>>>();
 
   Future<void> _edit(String key, String value) async {
