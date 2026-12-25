@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -35,6 +36,25 @@ class FeedbackTests extends IntegrationTestBase {
         assertThat(sum.get("items").get(0).get("remarks").asText()).isEqualTo("Late");
         assertThat(db.sql("SELECT COUNT(*) FROM notifications WHERE type = 'LOW_RATING' AND ref_id = ?").param(id).query(Integer.class).single()).isPositive();
         get("/api/v1/admin/feedback", shopToken, 403);
+
+        long unrated = retailer(pincode(), lat, 88.5);
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Kolkata"));
+        String days = "from=" + today + "&to=" + today, before = "from=" + today.minusDays(9) + "&to=" + today.minusDays(3);
+        JsonNode mine = shop(get("/api/v1/admin/feedback/shops?" + days, ownerToken, 200), shop);
+        assertThat(mine.get("average").asDouble()).isEqualTo(2.0);
+        assertThat(mine.get("lowCount").asInt()).isEqualTo(1);
+        assertThat(shop(get("/api/v1/admin/feedback/shops?" + days, ownerToken, 200), unrated).get("count").asInt()).isZero();
+        assertThat(shop(get("/api/v1/admin/feedback/shops?" + before, ownerToken, 200), shop).get("count").asInt()).isZero();
+        JsonNode all = get("/api/v1/admin/feedback?retailerId=" + shop + "&" + days, ownerToken, 200);
+        assertThat(all.get("stars")).hasSize(1);
+        assertThat(all.get("stars").get(0).get("rating").asInt()).isEqualTo(2);
+        assertThat(get("/api/v1/admin/feedback?retailerId=" + shop + "&" + before, ownerToken, 200).get("items")).isEmpty();
+        get("/api/v1/admin/feedback/shops?" + days, shopToken, 403);
         assertThat(get("/api/v1/retailer/orders/" + id, shopToken, 200).has("rating")).isFalse();
+    }
+
+    private static JsonNode shop(JsonNode list, long id) {
+        for (JsonNode n : list) if (n.get("retailerId").asLong() == id) return n;
+        throw new AssertionError("Shop " + id + " is missing");
     }
 }

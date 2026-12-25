@@ -68,26 +68,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
               return ListView(
                 padding: const EdgeInsets.all(8),
                 children: [
-                  GlowCard(
-                    child: Row(
-                      children: [
-                        Text(
-                          average == null ? '-' : average.toStringAsFixed(1),
-                          style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(width: 16),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Stars((average ?? 0).round()),
-                              Text(context.tr('fb.count', {'n': asInt(m['count'])})),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  AverageCard(average, context.tr('fb.count', {'n': asInt(m['count'])})),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     child: Wrap(
@@ -107,7 +88,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                     ),
                   ),
                   if (items.isEmpty) EmptyView(text: context.tr('fb.none')),
-                  for (final f in items) _FeedbackRow(f),
+                  for (final f in items) FeedbackRow(f),
                 ],
               );
             },
@@ -118,9 +99,34 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   );
 }
 
-class _FeedbackRow extends StatelessWidget {
-  const _FeedbackRow(this.f);
+/// Large average with stars; [average] is null without ratings.
+class AverageCard extends StatelessWidget {
+  const AverageCard(this.average, this.text, {super.key});
+  final double? average;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => GlowCard(
+    child: Row(
+      children: [
+        Text(average?.toStringAsFixed(1) ?? '-', style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w800)),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Stars((average ?? 0).round()), Text(text)],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// One rating with what the customer wrote; a tap opens the order.
+class FeedbackRow extends StatelessWidget {
+  const FeedbackRow(this.f, {super.key, this.showShop = true});
   final Map<String, dynamic> f;
+  final bool showShop;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -128,7 +134,10 @@ class _FeedbackRow extends StatelessWidget {
       title: Row(
         children: [
           Expanded(
-            child: Text('${f['shopName']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(
+              '${f[showShop ? 'shopName' : 'customerName']}',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
           ),
           Stars(asInt(f['rating']), size: 18),
         ],
@@ -137,7 +146,9 @@ class _FeedbackRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (f['remarks'] != null) Text('“${f['remarks']}”'),
-          Text('${f['customerName']} · ${f['orderNo']} · ${dateTimeText(asUtcTime(f['createdAt']))}'),
+          Text(
+            '${showShop ? '${f['customerName']} · ' : ''}${f['orderNo']} · ${dateTimeText(asUtcTime(f['createdAt']))}',
+          ),
         ],
       ),
       onTap: () =>

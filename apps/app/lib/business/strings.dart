@@ -567,6 +567,11 @@ const Map<String, String> businessEn = {
   'bd.ofDay': 'Stock of {date} sent to this shop',
   'bd.each': 'Each delivery',
   'bd.notYet': 'The shop has not received it yet',
+  'fb.allShops': 'all shops',
+  'fb.byShop': 'Average of each shop',
+  'fb.noneYet': 'No ratings yet',
+  'fb.lowShort': '{n} low',
+  'fb.said': 'What customers said',
 };
 
 const Map<String, String> businessHi = {
@@ -1137,4 +1142,9 @@ const Map<String, String> businessHi = {
   'bd.ofDay': '{date} का माल जो इस दुकान को भेजा',
   'bd.each': 'हर डिलीवरी',
   'bd.notYet': 'दुकान को अभी नहीं मिला',
+  'fb.allShops': 'सभी दुकानें',
+  'fb.byShop': 'हर दुकान का औसत',
+  'fb.noneYet': 'अभी कोई रेटिंग नहीं',
+  'fb.lowShort': '{n} ख़राब',
+  'fb.said': 'ग्राहकों ने क्या कहा',
 };

@@ -1,6 +1,7 @@
 import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../owner/shop_ratings.dart';
 import 'period.dart';
 import 'reports_screen.dart';
 
@@ -127,12 +128,15 @@ class _ReportsHomeState extends State<ReportsHome> {
         onTap: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => ReportViewScreen(
-              topic,
-              range: _range,
-              shopId: _shop,
-              shopName: _shops.where((s) => s.id == _shop).firstOrNull?.shopName,
-            ),
+            builder: (_) {
+              final shopName = _shops.where((s) => s.id == _shop).firstOrNull?.shopName;
+              if (topic != 'ratings' || context.sessions.current!.isRetailer) {
+                return ReportViewScreen(topic, range: _range, shopId: _shop, shopName: shopName);
+              }
+              return shopName == null
+                  ? ShopRatingsScreen(range: _range)
+                  : ShopRatingScreen(_shop!, shopName, range: _range);
+            },
           ),
         ),
         child: Padding(
@@ -283,23 +287,37 @@ class _ReportViewScreenState extends State<ReportViewScreen> {
         ],
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: OutlinedButton.icon(
-            icon: const Icon(Icons.table_chart_outlined),
-            label: Text(context.tr('repv.table')),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => ReportsScreen(
-                  basePath: _basePath(context),
-                  types: _tables[topic]!.where((t) => !shop || !_ownerTables.contains(t)).toList(),
-                  range: _range,
-                  shopId: widget.shopId,
-                ),
-              ),
-            ),
-          ),
+          child: ReportTableButton(topic, range: _range, shopId: widget.shopId),
         ),
       ],
+    );
+  }
+}
+
+/// Opens the tables behind a report.
+class ReportTableButton extends StatelessWidget {
+  const ReportTableButton(this.topic, {super.key, required this.range, this.shopId});
+  final String topic;
+  final DateTimeRange range;
+  final int? shopId;
+
+  @override
+  Widget build(BuildContext context) {
+    final shop = context.sessions.current!.isRetailer;
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.table_chart_outlined),
+      label: Text(context.tr('repv.table')),
+      onPressed: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => ReportsScreen(
+            basePath: _basePath(context),
+            types: _tables[topic]!.where((t) => !shop || !_ownerTables.contains(t)).toList(),
+            range: range,
+            shopId: shopId,
+          ),
+        ),
+      ),
     );
   }
 }
