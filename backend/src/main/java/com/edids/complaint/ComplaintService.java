@@ -1,6 +1,8 @@
 package com.edids.complaint;
 
 import com.edids.catalog.BaseUnit;
+import com.edids.cash.ShopLedger;
+import com.edids.cash.ShopLedger.Account;
 import com.edids.common.ApiException;
 import com.edids.inventory.InventoryService;
 import com.edids.inventory.InventoryService.Ref;
@@ -32,8 +34,10 @@ public class ComplaintService {
     private final PhotoService photos;
     private final InventoryService inv;
 
-    public ComplaintService(JdbcClient db, NotificationService notify, PhotoService photos, InventoryService inv) {
-        this.db = db; this.notify = notify; this.photos = photos; this.inv = inv;
+    private final ShopLedger ledger;
+
+    public ComplaintService(JdbcClient db, NotificationService notify, PhotoService photos, InventoryService inv, ShopLedger ledger) {
+        this.db = db; this.notify = notify; this.photos = photos; this.inv = inv; this.ledger = ledger;
     }
 
     public record CreateReq(@NotNull Long productId, @NotBlank @Pattern(regexp = "BROKEN|BAD|SHORT|OTHER") String problem,
@@ -121,6 +125,7 @@ public class ComplaintService {
             throw ApiException.conflict("INVALID_STATUS_TRANSITION", "There is nothing to hand over for this complaint");
         boolean eggs = "NEW_EGGS".equals(c.decision());
         if (eggs) inv.giveReplacement(c.retailerId(), c.productId(), c.eggQty(), Ref.of("ORDER", c.orderId()), "Replacement " + c.complaintNo(), u.id());
+        else ledger.add(Account.CASH, c.retailerId(), "REFUND", c.refundAmount().negate(), id, c.complaintNo());
         db.sql("UPDATE complaints SET settled_at = NOW(3), settled_by = ? WHERE id = ?").params(u.id(), id).update();
         notify.toUser(c.customerId(), "COMPLAINT_SETTLED", eggs ? "Replacement given" : "Money returned",
                 c.complaintNo() + ": the shop says you got " + (eggs ? c.qty() + " new" : "₹" + c.refundAmount()), REF, id);

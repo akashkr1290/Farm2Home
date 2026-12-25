@@ -88,10 +88,17 @@ public class PhotoService {
     /** Saves the picture of a product and returns its file name. It has a folder of its own, which the clean-up leaves alone. */
     public String savePicture(byte[] bytes) { return write(dir.resolve("products"), bytes); }
 
-    public Photo picture(String name) {
+    public Photo picture(String name) { return load("products", name); }
+
+    // ------------------------------------------------------------------ proof of money given to the owner: kept with the entry
+    public String saveCashPhoto(byte[] bytes) { return write(dir.resolve("cash"), bytes); }
+
+    public Photo cashPhoto(String name) { return load("cash", name); }
+
+    private Photo load(String folder, String name) {
         if (!PICTURE.matcher(name).matches()) throw ApiException.notFound("Photo");
         try {
-            return read(dir.resolve("products").resolve(name));
+            return read(dir.resolve(folder).resolve(name));
         } catch (NoSuchFileException e) {
             throw ApiException.notFound("Photo");
         } catch (IOException e) {

@@ -2,6 +2,7 @@ import 'package:edids_core/edids_core.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../common/form_fields.dart';
+import '../common/shop_cash.dart';
 
 const dispatchStatuses = ['DRAFT', 'DISPATCHED', 'PARTIALLY_RECEIVED', 'RECEIVED', 'CLOSED', 'CANCELLED'];
 
@@ -175,6 +176,13 @@ class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
         padding: const EdgeInsets.all(12),
         children: [
           DispatchSummary(d),
+          if (d.cash != null && context.sessions.current!.isOwner) ...[
+            SectionTitle(context.tr('cash.comingBack')),
+            if (d.cash!['status'] == 'SENT')
+              HandoverCard(d.cash!, onDecided: () => _view.currentState?.reload())
+            else
+              Card(child: ListTile(title: Text(dispatchCashText(context, d.cash!)))),
+          ],
           const SizedBox(height: 8),
           if (d.status == 'DRAFT')
             FilledButton.icon(
@@ -201,6 +209,16 @@ class _DispatchDetailScreenState extends State<DispatchDetailScreen> {
       ),
     ),
   );
+}
+
+/// What became of the cash that went back with the vehicle.
+String dispatchCashText(BuildContext context, Map<String, dynamic> h) {
+  final sent = money(asDouble(h['amount']));
+  return switch (h['status']) {
+    'RECEIVED' => context.tr('cash.vehicleGot', {'x': money(asDouble(h['receivedAmount'])), 'sent': sent}),
+    'NOT_RECEIVED' => context.tr('cash.vehicleNone', {'sent': sent}),
+    _ => context.tr('cash.vehicleSent', {'sent': sent}),
+  };
 }
 
 /// Header and item lines of a dispatch; shared with retailer screens.

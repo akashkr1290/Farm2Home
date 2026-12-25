@@ -1,5 +1,7 @@
 package com.edids.payment;
 
+import com.edids.cash.ShopLedger;
+import com.edids.cash.ShopLedger.Account;
 import com.edids.common.ApiException;
 import com.edids.notification.NotificationService;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -27,9 +29,10 @@ public class PaymentService {
     private final RazorpayClient rzp;
     private final NotificationService notify;
     private final ObjectMapper json;
+    private final ShopLedger ledger;
 
-    public PaymentService(JdbcClient db, RazorpayClient rzp, NotificationService notify, ObjectMapper json) {
-        this.db = db; this.rzp = rzp; this.notify = notify; this.json = json;
+    public PaymentService(JdbcClient db, RazorpayClient rzp, NotificationService notify, ObjectMapper json, ShopLedger ledger) {
+        this.db = db; this.rzp = rzp; this.notify = notify; this.json = json; this.ledger = ledger;
     }
 
     record Ord(long id, String orderNo, long customerId, long retailerId, String status, String paymentMethod,
@@ -163,6 +166,7 @@ public class PaymentService {
                     .param(orderId).update();
         }
         db.sql("UPDATE orders SET payment_status = 'PAID' WHERE id = ?").param(orderId).update();
+        if ("CASH".equals(mode)) ledger.add(Account.CASH, retailerId, "DELIVERY", amount, orderId, o.orderNo());
     }
 
     /** Order cancelled: refund paid online money, close pending records (BR-44). */
@@ -182,7 +186,8 @@ public class PaymentService {
         P p = db.sql("SELECT id, method, gateway_payment_id, amount FROM payments WHERE order_id = ? AND status = 'PAID' ORDER BY id DESC LIMIT 1 FOR UPDATE")
                 .param(orderId).query(P.class).optional().orElse(null);
         if (p == null || !"ONLINE".equals(p.method())) {
-            // cash already collected: owner settles manually
+            // cash already collected: the shop gives it back to the customer
+            ledger.takeBack(Account.CASH, "DELIVERY", orderId, "ORDER_CANCELLED");
             db.sql("UPDATE orders SET payment_status = 'PAID' WHERE id = ?").param(orderId).update();
             return;
         }

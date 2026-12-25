@@ -66,6 +66,9 @@ public class ReportService {
         m.put("attention", db.sql("""
                 SELECT (SELECT COUNT(*) FROM complaints WHERE status = 'OPEN') AS problems,
                        (SELECT COUNT(*) FROM batch_requests WHERE status = 'PENDING') AS requests""").query().singleRow());
+        m.put("shopCash", db.sql("""
+                SELECT (SELECT COALESCE(SUM(amount), 0) FROM shop_ledger WHERE account = 'CASH') AS total,
+                       (SELECT COUNT(*) FROM cash_handovers WHERE status = 'SENT') AS waiting""").query().singleRow());
         m.put("lowStockShops", stock.retailerMatrix().stream().filter(StockRow::low).map(StockRow::retailerId).distinct().count());
         return m;
     }

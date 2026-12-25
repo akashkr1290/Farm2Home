@@ -6,12 +6,14 @@ import '../common/complaints_screen.dart';
 import '../common/period.dart';
 import '../common/plan_gate.dart';
 import '../common/report_views.dart';
+import '../common/shop_cash.dart';
 import 'admin_screens.dart';
 import 'batch_requests_screen.dart';
 import 'dispatch_screen.dart';
 import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'retailers_screen.dart';
+import 'shops_cash.dart';
 import 'shops_stock.dart';
 import 'stock_screen.dart';
 
@@ -113,6 +115,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ],
                   ),
                 ),
+              ),
+            if (d['shopCash'] case final Map cash)
+              CashCard(
+                label: context.tr('cash.title'),
+                amount: asDouble(cash['total']),
+                lines: [
+                  if (asInt(cash['waiting']) > 0) context.tr('cash.toCheck', {'n': asInt(cash['waiting'])}),
+                ],
+                onTap: () => open(const ShopsCashScreen()),
               ),
             if (attention.any((a) => a.$3 > 0)) ...[
               SectionTitle(context.tr('dash.attention')),

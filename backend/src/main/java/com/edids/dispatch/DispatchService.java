@@ -1,5 +1,6 @@
 package com.edids.dispatch;
 
+import com.edids.cash.ShopCashService;
 import com.edids.catalog.BaseUnit;
 import com.edids.common.ApiException;
 import com.edids.inventory.InventoryService;
@@ -13,6 +14,7 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -26,9 +28,11 @@ public class DispatchService {
     private final InventoryService inv;
     private final NotificationService notify;
     private final BatchRequestService requests;
+    private final ShopCashService cash;
 
-    public DispatchService(JdbcClient db, InventoryService inv, NotificationService notify, BatchRequestService requests) {
-        this.db = db; this.inv = inv; this.notify = notify; this.requests = requests;
+    public DispatchService(JdbcClient db, InventoryService inv, NotificationService notify, BatchRequestService requests,
+                           ShopCashService cash) {
+        this.db = db; this.inv = inv; this.notify = notify; this.requests = requests; this.cash = cash;
     }
 
     /** A line is either a product quantity (system picks FEFO batches) or a specific batch (owner override). */
@@ -41,7 +45,9 @@ public class DispatchService {
     public record ReceiveLine(@NotNull Long itemId, @NotNull @PositiveOrZero Integer receivedQty,
                               @PositiveOrZero Integer damagedQty, @PositiveOrZero Integer shortQty) {}
 
-    public record ReceiveReq(@NotEmpty List<@Valid ReceiveLine> items, @Size(max = 300) String remarks) {}
+    /** cash: the owner's money that the shop sends back with the vehicle, if any. */
+    public record ReceiveReq(@NotEmpty List<@Valid ReceiveLine> items, @Size(max = 300) String remarks,
+                             @DecimalMin("0.01") @Digits(integer = 8, fraction = 2) BigDecimal cash) {}
 
     public record ResolveLine(@NotNull Long itemId, @NotBlank @Pattern(regexp = "TRANSIT_LOSS|RETURNED_TO_FARM") String resolution) {}
 
@@ -49,7 +55,8 @@ public class DispatchService {
                        int dispatchedQty, Integer receivedQty, Integer damagedQty, Integer shortQty, String discrepancyResolution, BaseUnit baseUnit) {}
 
     public record Dispatch(long id, String dispatchNo, long retailerId, String shopName, String status, LocalDateTime dispatchedAt,
-                           LocalDateTime receivedAt, String vehicleOrNote, String remarks, LocalDateTime createdAt, List<Item> items) {}
+                           LocalDateTime receivedAt, String vehicleOrNote, String remarks, LocalDateTime createdAt, List<Item> items,
+                           ShopCashService.Handover cash) {}
 
     record Head(long id, String dispatchNo, long retailerId, String shopName, String status, LocalDateTime dispatchedAt,
                 LocalDateTime receivedAt, String vehicleOrNote, String remarks, LocalDateTime createdAt) {}
@@ -165,6 +172,7 @@ public class DispatchService {
         String status = partial ? "PARTIALLY_RECEIVED" : "RECEIVED";
         db.sql("UPDATE stock_dispatches SET status = ?, received_at = NOW(3), received_by = ?, remarks = COALESCE(?, remarks) WHERE id = ?")
                 .params(status, userId, r.remarks(), id).update();
+        if (r.cash() != null) cash.giveWithVehicle(retailerId, id, r.cash(), userId);
         if (partial) {
             notify.toOwners("DISPATCH_DISCREPANCY", "Stock shortage reported",
                     h.shopName() + " reported damaged/short stock on " + h.dispatchNo() + ". Please reconcile.", "DISPATCH", id);
@@ -212,7 +220,7 @@ public class DispatchService {
     public Dispatch get(long id) {
         Head h = head(id, false);
         return new Dispatch(h.id(), h.dispatchNo(), h.retailerId(), h.shopName(), h.status(), h.dispatchedAt(), h.receivedAt(),
-                h.vehicleOrNote(), h.remarks(), h.createdAt(), items(id));
+                h.vehicleOrNote(), h.remarks(), h.createdAt(), items(id), cash.ofDispatch(id));
     }
 
     public Dispatch getForRetailer(long id, long retailerId) {
@@ -226,7 +234,7 @@ public class DispatchService {
                 .param("r", retailerId).param("s", status).param("l", limit).param("o", offset)
                 .query(Head.class).list().stream()
                 .map(h -> new Dispatch(h.id(), h.dispatchNo(), h.retailerId(), h.shopName(), h.status(), h.dispatchedAt(),
-                        h.receivedAt(), h.vehicleOrNote(), h.remarks(), h.createdAt(), items(h.id())))
+                        h.receivedAt(), h.vehicleOrNote(), h.remarks(), h.createdAt(), items(h.id()), null))
                 .toList();
     }
 }

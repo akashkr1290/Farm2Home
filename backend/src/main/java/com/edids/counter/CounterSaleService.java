@@ -1,5 +1,7 @@
 package com.edids.counter;
 
+import com.edids.cash.ShopLedger;
+import com.edids.cash.ShopLedger.Account;
 import com.edids.catalog.BaseUnit;
 import com.edids.catalog.CatalogService;
 import com.edids.common.ApiException;
@@ -29,9 +31,11 @@ public class CounterSaleService {
     private final CatalogService catalog;
     private final NotificationService notify;
     private final BusinessDays days;
+    private final ShopLedger ledger;
 
-    public CounterSaleService(JdbcClient db, InventoryService inv, CatalogService catalog, NotificationService notify, BusinessDays days) {
-        this.db = db; this.inv = inv; this.catalog = catalog; this.notify = notify; this.days = days;
+    public CounterSaleService(JdbcClient db, InventoryService inv, CatalogService catalog, NotificationService notify, BusinessDays days,
+                              ShopLedger ledger) {
+        this.db = db; this.inv = inv; this.catalog = catalog; this.notify = notify; this.days = days; this.ledger = ledger;
     }
 
     public record ItemReq(@NotNull Long productId, @NotBlank String saleUnit, @NotNull @Min(1) @Max(10_000) Integer unitCount) {}
@@ -117,6 +121,7 @@ public class CounterSaleService {
                         .params(ik.getKey().longValue(), a.retailerInventoryId(), a.batchId(), a.qty()).update();
         });
         Sale s = get(id, retailerId);
+        if ("CASH".equals(r.payMode())) ledger.add(Account.CASH, retailerId, "COUNTER", grand, id, s.saleNo());
         if (discount.signum() > 0)
             notify.toOwners("PAYMENT_DISCOUNT", s.shopName() + " gave ₹" + discount.toPlainString() + " discount",
                     s.saleNo() + ": ₹" + total.toPlainString() + " sold for ₹" + grand.toPlainString(), REF, id);
@@ -134,6 +139,7 @@ public class CounterSaleService {
                 FROM counter_sale_batches b JOIN counter_sale_items i ON i.id = b.sale_item_id WHERE i.sale_id = ?""").param(id).query(Allocation.class).list();
         inv.takeBack(from, Ref.of(REF, id), reason, userId);
         db.sql("UPDATE counter_sales SET status = 'CANCELLED', cancel_reason = ?, cancelled_at = NOW(3) WHERE id = ?").params(reason.trim(), id).update();
+        ledger.takeBack(Account.CASH, "COUNTER", id, "COUNTER_CANCELLED");
         notify.toOwners("PAYMENT_SALE_CANCELLED", s.shopName() + " cancelled a counter sale",
                 s.saleNo() + " · ₹" + s.grandTotal().toPlainString() + " · " + reason.trim(), REF, id);
         return get(id, retailerId);

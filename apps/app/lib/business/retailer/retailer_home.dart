@@ -6,6 +6,7 @@ import '../common/complaints_screen.dart';
 import '../common/counter_sales.dart';
 import '../common/logout_tile.dart';
 import '../common/report_views.dart';
+import '../common/shop_cash.dart';
 import 'batch_requests_screen.dart';
 import 'counter_screen.dart';
 import 'orders_screen.dart';
@@ -62,6 +63,7 @@ class _RetailerHomeState extends State<RetailerHome> {
 
 /// Screens listed under More for retailers.
 final List<(IconData, String, WidgetBuilder)> retailerMenu = [
+  (Icons.account_balance_wallet_outlined, 'cash.mine', (_) => const ShopCashScreen()),
   (Icons.move_to_inbox_outlined, 'req.mine', (_) => const ShopBatchRequestsScreen()),
   (Icons.point_of_sale, 'counter.sales', (_) => const CounterSalesScreen()),
   (Icons.report_problem_outlined, 'cmp.title', (_) => const ComplaintsScreen()),

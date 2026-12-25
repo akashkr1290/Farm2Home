@@ -210,6 +210,7 @@ class Dispatch {
     this.remarks,
     this.createdAt,
     this.items = const [],
+    this.cash,
   });
 
   final int id;
@@ -223,6 +224,9 @@ class Dispatch {
   final String? remarks;
   final DateTime? createdAt;
   final List<DispatchItem> items;
+
+  /// Money the shop sent back with the vehicle; only known for a single dispatch.
+  final Map<String, dynamic>? cash;
 
   int get totalQty => items.fold(0, (s, i) => s + i.dispatchedQty);
 
@@ -238,5 +242,6 @@ class Dispatch {
     remarks: asStr(j['remarks']),
     createdAt: asUtcTime(j['createdAt']),
     items: asList(j['items'], DispatchItem.fromJson),
+    cash: j['cash'] as Map<String, dynamic>?,
   );
 }

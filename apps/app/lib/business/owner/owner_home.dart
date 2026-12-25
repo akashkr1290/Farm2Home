@@ -17,6 +17,7 @@ import 'item_pictures_screen.dart';
 import 'orders_screen.dart';
 import 'products_screen.dart';
 import 'retailers_screen.dart';
+import 'shops_cash.dart';
 import 'stock_screen.dart';
 import 'validity_screen.dart';
 
@@ -75,6 +76,7 @@ final List<MenuEntry> ownerMenu = [
   MenuEntry(Icons.move_to_inbox_outlined, 'req.title', (_) => const OwnerBatchRequestsScreen()),
   MenuEntry(Icons.egg_outlined, 'prod.title', (_) => const ProductsScreen()),
   MenuEntry(Icons.storefront, 'ret.title', (_) => const RetailersScreen()),
+  MenuEntry(Icons.account_balance_wallet_outlined, 'cash.title', (_) => const ShopsCashScreen(), ownerOnly: true),
   MenuEntry(Icons.payments_outlined, 'payments.title', (_) => const PaymentsScreen(), ownerOnly: true),
   MenuEntry(Icons.bar_chart, 'rep.title', (_) => const ReportsHome(), ownerOnly: true),
   MenuEntry(Icons.point_of_sale, 'counter.sales', (_) => const CounterSalesScreen(), ownerOnly: true),

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../common/form_fields.dart';
 import '../common/business_notifications.dart';
+import '../common/shop_cash.dart';
 import '../owner/dispatch_screen.dart';
 
 /// Stock sent by the farm to this shop; confirm what arrived (FR-014, FR-019).
@@ -103,6 +104,16 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
   bool _saving = false;
   Object? _error;
 
+  /// The owner's money that the shop can give now; it may go back with the vehicle.
+  double _cashLeft = 0;
+  bool _sendCash = false;
+  final _cash = TextEditingController();
+
+  double? get _cashAmount {
+    final v = parseMoney(_cash.text);
+    return v == null || v > _cashLeft + 0.001 ? null : v;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -114,6 +125,7 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
       final j = await context.api.get('/retailer/dispatches/${widget.dispatchId}');
       final d = Dispatch.fromJson(j as Map<String, dynamic>);
       if (!mounted) return;
+      if (d.status == 'DISPATCHED') _loadCash();
       setState(() {
         _d = d;
         _counts = d.items.map(_Count.new).toList();
@@ -123,14 +135,23 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
     }
   }
 
+  /// Without an answer the stock can still be received, only without the cash.
+  Future<void> _loadCash() async {
+    try {
+      final m = await context.api.get('/retailer/cash') as Map;
+      if (mounted) setState(() => _cashLeft = asDouble(m['balance']) - asDouble(m['onTheWay']));
+    } catch (_) {}
+  }
+
   Future<void> _submit() async {
     final issues = [
       for (final c in _counts)
         if (c.d + c.short > 0) '${c.item.productName} ${qtyText(context, c.d + c.short, c.item.baseUnit)}',
     ];
-    final text = issues.isEmpty
-        ? context.tr('rt.confirmAll')
-        : context.tr('rt.confirmIssues', {'n': issues.join(', ')});
+    final text = [
+      issues.isEmpty ? context.tr('rt.confirmAll') : context.tr('rt.confirmIssues', {'n': issues.join(', ')}),
+      if (_sendCash) context.tr('cash.withVehicleConfirm', {'x': money(_cashAmount!)}),
+    ].join('\n');
     if (!await confirm(context, text) || !mounted) return;
     setState(() => _saving = true);
     final ok = await guard(
@@ -141,6 +162,7 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
           'items': [
             for (final c in _counts) {'itemId': c.item.id, 'receivedQty': c.r, 'damagedQty': c.d, 'shortQty': c.short},
           ],
+          'cash': _sendCash ? _cashAmount : null,
           'remarks': _remarks.text.trim().isEmpty ? null : _remarks.text.trim(),
         },
       ),
@@ -163,7 +185,13 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
                 ? const Center(child: CircularProgressIndicator())
                 : ErrorView(error: _error!, onRetry: _load))
           : d.status != 'DISPATCHED'
-          ? ListView(padding: const EdgeInsets.all(12), children: [DispatchSummary(d)])
+          ? ListView(
+              padding: const EdgeInsets.all(12),
+              children: [
+                DispatchSummary(d),
+                if (d.cash != null) Card(child: ListTile(title: Text(dispatchCashText(context, d.cash!)))),
+              ],
+            )
           : ListView(
               padding: const EdgeInsets.all(12),
               children: [
@@ -175,14 +203,53 @@ class _ReceiveDetailScreenState extends State<ReceiveDetailScreen> {
                   maxLength: 300,
                   decoration: InputDecoration(labelText: context.tr('remarks')),
                 ),
+                if (_cashLeft > 0) _cashCard(),
+                const SizedBox(height: 8),
                 FilledButton(
-                  onPressed: _saving || !_counts.every((c) => c.valid) ? null : _submit,
-                  child: Text(context.tr('rt.confirmReceipt')),
+                  onPressed: _saving || (_sendCash && _cashAmount == null) || !_counts.every((c) => c.valid)
+                      ? null
+                      : _submit,
+                  child: Text(
+                    _sendCash && _cashAmount != null
+                        ? context.tr('cash.receiveAndSend', {'x': money(_cashAmount!)})
+                        : context.tr('rt.confirmReceipt'),
+                  ),
                 ),
               ],
             ),
     );
   }
+
+  Widget _cashCard() => Card(
+    child: Column(
+      children: [
+        SwitchListTile(
+          secondary: Icon(Icons.payments_outlined, color: SoftColors.goldDark),
+          title: Text(context.tr('cash.withVehicle')),
+          subtitle: Text('${context.tr('cash.withYou')}: ${money(_cashLeft)}'),
+          value: _sendCash,
+          onChanged: (v) => setState(() => _sendCash = v),
+        ),
+        if (_sendCash)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 8,
+              children: [
+                MoneyField(_cash, 'cash.howMuch', onChanged: () => setState(() {})),
+                Text(
+                  _cashAmount == null
+                      ? context.tr('cash.max', {'x': money(_cashLeft)})
+                      : context.tr('cash.leftAfter', {'x': money(_cashLeft - _cashAmount!)}),
+                  style: TextStyle(color: SoftColors.muted),
+                ),
+              ],
+            ),
+          ),
+      ],
+    ),
+  );
 
   Widget _countCard(_Count c) => Card(
     child: Padding(
