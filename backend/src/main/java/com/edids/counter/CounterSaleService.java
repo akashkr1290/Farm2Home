@@ -36,13 +36,14 @@ public class CounterSaleService {
 
     public record ItemReq(@NotNull Long productId, @NotBlank String saleUnit, @NotNull @Min(1) @Max(10_000) Integer unitCount) {}
 
-    /** {@code expectedTotal} is what the shop saw; the sale is refused if a price has changed since. */
+    /** {@code expectedTotal} is what the shop saw; the sale is refused if a price has changed since. A bulk order needs a name and mobile. */
     public record SaleReq(@NotEmpty @Size(max = 40) List<@Valid ItemReq> items,
                           @DecimalMin("0") @Digits(integer = 8, fraction = 2) BigDecimal discount,
                           @NotNull BigDecimal expectedTotal,
                           @NotBlank @Pattern(regexp = "CASH|UPI") String payMode,
                           @Size(max = 100) String buyerName,
-                          @Pattern(regexp = "[6-9][0-9]{9}") String buyerMobile) {}
+                          @Pattern(regexp = "[6-9][0-9]{9}") String buyerMobile,
+                          boolean bulk) {}
 
     public record CancelReq(@NotBlank @Size(max = 200) String reason) {}
 
@@ -52,7 +53,7 @@ public class CounterSaleService {
     public record Left(long productId, String productName, int available, boolean low, BaseUnit baseUnit) {}
 
     public record Sale(long id, String saleNo, long retailerId, String shopName, String buyerName, String buyerMobile, BigDecimal itemsTotal,
-                       BigDecimal discount, BigDecimal grandTotal, String payMode, String status, String cancelReason, LocalDateTime createdAt,
+                       BigDecimal discount, BigDecimal grandTotal, String payMode, boolean bulk, String status, String cancelReason, LocalDateTime createdAt,
                        boolean canCancel, List<Item> items, List<Left> left) {}
 
     /** What the shop can sell now: all varieties with their sizes and free eggs. */
@@ -71,6 +72,8 @@ public class CounterSaleService {
                 .query(Long.class).optional();
         if (before.isPresent()) return get(before.get(), retailerId);
 
+        if (r.bulk() && (blankToNull(r.buyerName()) == null || r.buyerMobile() == null))
+            throw ApiException.badRequest("Write the name and mobile number for a bulk order");
         record Line(CatalogService.Product product, CatalogService.ProductSize size) {}
         Map<Line, Integer> units = new LinkedHashMap<>();
         Map<Long, Integer> eggs = new TreeMap<>(); // all sizes of a variety use the same eggs
@@ -93,9 +96,9 @@ public class CounterSaleService {
 
         var kh = new GeneratedKeyHolder();
         db.sql("""
-                INSERT INTO counter_sales (sale_no, retailer_id, buyer_name, buyer_mobile, items_total, discount, grand_total, pay_mode, idempotency_key, sold_by)
-                VALUES (LEFT(UUID(), 20),?,?,?,?,?,?,?,?,?)""")
-                .params(retailerId, blankToNull(r.buyerName()), r.buyerMobile(), total, discount, grand, r.payMode(), idemKey, userId).update(kh);
+                INSERT INTO counter_sales (sale_no, retailer_id, buyer_name, buyer_mobile, items_total, discount, grand_total, pay_mode, bulk, idempotency_key, sold_by)
+                VALUES (LEFT(UUID(), 20),?,?,?,?,?,?,?,?,?,?)""")
+                .params(retailerId, blankToNull(r.buyerName()), r.buyerMobile(), total, discount, grand, r.payMode(), r.bulk(), idemKey, userId).update(kh);
         long id = kh.getKey().longValue();
         db.sql("UPDATE counter_sales SET sale_no = ? WHERE id = ?").params(String.format("CS-%05d", id), id).update();
         units.forEach((l, n) -> {
@@ -138,10 +141,10 @@ public class CounterSaleService {
 
     // ------------------------------------------------------------------ queries
     record Row(long id, String saleNo, long retailerId, String shopName, String buyerName, String buyerMobile, BigDecimal itemsTotal,
-               BigDecimal discount, BigDecimal grandTotal, String payMode, String status, String cancelReason, LocalDateTime createdAt) {}
+               BigDecimal discount, BigDecimal grandTotal, String payMode, boolean bulk, String status, String cancelReason, LocalDateTime createdAt) {}
 
     private static final String VIEW = """
-            SELECT s.id, s.sale_no, s.retailer_id, r.shop_name, s.buyer_name, s.buyer_mobile, s.items_total, s.discount, s.grand_total, s.pay_mode,
+            SELECT s.id, s.sale_no, s.retailer_id, r.shop_name, s.buyer_name, s.buyer_mobile, s.items_total, s.discount, s.grand_total, s.pay_mode, s.bulk,
                    s.status, s.cancel_reason, s.created_at
             FROM counter_sales s JOIN retailers r ON r.id = s.retailer_id
             """;
@@ -186,7 +189,7 @@ public class CounterSaleService {
     private Sale view(Row r, List<Item> items, List<Left> left) {
         boolean today = !r.createdAt().isBefore(days.start(days.today()));
         return new Sale(r.id(), r.saleNo(), r.retailerId(), r.shopName(), r.buyerName(), r.buyerMobile(), r.itemsTotal(), r.discount(),
-                r.grandTotal(), r.payMode(), r.status(), r.cancelReason(), r.createdAt(), today && "DONE".equals(r.status()), items, left);
+                r.grandTotal(), r.payMode(), r.bulk(), r.status(), r.cancelReason(), r.createdAt(), today && "DONE".equals(r.status()), items, left);
     }
 
     private static String blankToNull(String s) { return s == null || s.isBlank() ? null : s.trim(); }

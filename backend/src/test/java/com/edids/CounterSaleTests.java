@@ -57,6 +57,21 @@ class CounterSaleTests extends IntegrationTestBase {
     }
 
     @Test
+    void bulkOrderNeedsTheBuyer() throws Exception {
+        long p = product("Bulk", 7);
+        batch(p, 400, LocalDate.now().plusDays(5));
+        long shop = retailer(pincode(), 11.5, 72.5);
+        stockShop(shop, p, 400);
+        String t = token(user("RETAILER", mobile(), shop), "RETAILER", shop);
+        String bulk = body(p, 350, "100", "2350").replace("\"payMode\"", "\"bulk\":true,\"payMode\"");
+        json(sale("b1"), t, bulk, 400);
+        JsonNode s = json(sale("b1"), t, bulk.replace("\"buyerName\"", "\"buyerMobile\":\"9812345610\",\"buyerName\""), 201);
+        assertThat(s.get("bulk").asBoolean()).isTrue();
+        assertThat(available(shop, p)).isEqualTo(50);
+        assertThat(json(sale("b2"), t, body(p, 1, "0", "7"), 201).get("bulk").asBoolean()).isFalse();
+    }
+
+    @Test
     void counterAndOnlineTogetherNeverSellMoreThanTheStock() throws Exception {
         String pin = pincode();
         long p = product("Race", 7);

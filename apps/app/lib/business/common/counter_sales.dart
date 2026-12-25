@@ -15,6 +15,7 @@ class CounterSale {
       discount = asDouble(j['discount']),
       grandTotal = asDouble(j['grandTotal']),
       payMode = j['payMode'] as String,
+      bulk = asBool(j['bulk']),
       status = j['status'] as String,
       cancelReason = asStr(j['cancelReason']),
       createdAt = asUtcTime(j['createdAt']),
@@ -33,6 +34,9 @@ class CounterSale {
 
   /// CASH or UPI.
   final String payMode;
+
+  /// For a party or function.
+  final bool bulk;
   final String status;
   final String? cancelReason;
   final DateTime? createdAt;
@@ -129,6 +133,7 @@ class _CounterSalesScreenState extends State<CounterSalesScreen> {
                                 context.tr('counter.${s.payMode}'),
                               ].join(' · '),
                               s.items.map((i) => i.text(context.tr)).join(', '),
+                              if (s.bulk) context.tr('counter.bulk'),
                               if (s.cancelled) context.tr('counter.cancelled'),
                               if (s.discount > 0) '${context.tr('counter.discount')} ${money(s.discount)}',
                             ].join('\n'),
@@ -212,7 +217,10 @@ class CounterBill extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(s.saleNo, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            s.bulk ? '${s.saleNo} · ${context.tr('counter.bulk')}' : s.saleNo,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
           Text('${s.shopName} · ${dateTimeText(s.createdAt)}', style: TextStyle(color: SoftColors.muted)),
           if (s.buyerName != null || s.buyerMobile != null) Text([?s.buyerName, ?s.buyerMobile].join(' · ')),
           if (s.cancelled)
