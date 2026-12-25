@@ -7,6 +7,7 @@ import '../customer_state.dart';
 import '../payment.dart';
 import 'orders_screen.dart';
 import 'shop_screen.dart';
+import 'shops_screen.dart';
 
 /// Review the cart with fresh stock and prices, choose payment, place the order (FR-026..FR-030).
 class CheckoutScreen extends StatefulWidget {
@@ -39,7 +40,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final st = CustomerScope.read(context);
     setState(() => _error = null);
     try {
-      final j = await context.api.get('/customer/availability', query: {'addressId': st.selected!.id});
+      final j = await context.api.get('/customer/availability', query: st.stockQuery);
       if (mounted) setState(() => _av = Availability.fromJson(j as Map<String, dynamic>));
     } catch (e) {
       if (mounted) setState(() => _error = e);
@@ -57,6 +58,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           'addressId': st.selected!.id,
           'paymentMethod': _payment,
           'expectedDeliveryCharge': bill.deliveryCharge,
+          // without a choice of the customer the server may take the next shop when this one runs out
+          if (st.shopId != null) 'retailerId': bill.av.retailerId,
           'items': [
             for (final l in bill.lines)
               {'productId': l.product.productId, 'saleUnit': l.size.saleUnit, 'unitCount': l.units},
@@ -116,13 +119,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.storefront),
-            title: Text(bill.av.shopName ?? ''),
-            subtitle: Text(context.tr('shop.eta', {'eta': bill.av.expectedDelivery ?? ''})),
-          ),
-        ),
+        OtherShopNote(bill.av),
+        ShopStrip(bill.av, onChanged: _refresh),
         Card(
           child: ListTile(
             leading: const Icon(Icons.location_on_outlined),
@@ -131,7 +129,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           ),
         ),
         SectionTitle(context.tr('cart.items')),
-        if (bill.lines.isEmpty) EmptyView(text: context.tr('cart.empty')),
+        if (bill.lines.isEmpty && bill.missing.isEmpty) EmptyView(text: context.tr('cart.empty')),
         for (final l in bill.lines)
           Card(
             child: ListTile(
@@ -154,6 +152,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                     onPressed: () => setState(() => st.setQty(l.product.productId, l.size.saleUnit, 0)),
                   ),
                 ],
+              ),
+            ),
+          ),
+        for (final l in bill.missing)
+          Card(
+            child: ListTile(
+              title: Text(
+                '${l.product.localName(context.isHindi)} · ${context.tr('size.${l.size.saleUnit}')}',
+                style: TextStyle(color: SoftColors.muted),
+              ),
+              subtitle: Text(context.tr('cart.notInShop'), style: TextStyle(color: cs.error)),
+              trailing: IconButton(
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () => st.setQty(l.product.productId, l.size.saleUnit, 0),
               ),
             ),
           ),

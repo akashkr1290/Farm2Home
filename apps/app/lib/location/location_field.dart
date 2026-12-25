@@ -25,13 +25,16 @@ class LocationController extends ValueNotifier<Spot?> {
 
 /// Shop or delivery location at the top of a form: search a village, use GPS, or move the map under the pin.
 class LocationField extends StatefulWidget {
-  const LocationField({super.key, required this.controller, this.radius});
+  const LocationField({super.key, required this.controller, this.radius, this.useGps = false});
 
   final LocationController controller;
 
   /// For a shop: its delivery radius in km, drawn on the map. Without it the field shows
   /// whether any shop delivers to the place.
   final TextEditingController? radius;
+
+  /// Asks GPS at once.
+  final bool useGps;
 
   @override
   State<LocationField> createState() => _LocationFieldState();
@@ -83,6 +86,7 @@ class _LocationFieldState extends State<LocationField> with AutomaticKeepAliveCl
     widget.radius?.addListener(_radiusChanged);
     _load();
     if (_value.value != null) _checkService();
+    if (widget.useGps) WidgetsBinding.instance.addPostFrameCallback((_) => _gps());
   }
 
   @override

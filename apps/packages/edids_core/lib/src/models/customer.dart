@@ -39,6 +39,9 @@ class Address {
     pincode,
   ].where((s) => s != null && s.isNotEmpty).join(', ');
 
+  /// "Home · Nawada", or only the village.
+  String get shortName => label?.isNotEmpty == true ? '$label · $city' : city;
+
   factory Address.fromJson(Map<String, dynamic> j) => Address(
     id: asIntOrNull(j['id']),
     label: asStr(j['label']),
@@ -106,6 +109,51 @@ class ProductAvailability {
     collectionDate: asDate(j['collectionDate']),
     bestBeforeDate: asDate(j['bestBeforeDate']),
   );
+}
+
+/// A shop that delivers to the customer's address, from GET /customer/shops.
+class Shop {
+  Shop.fromJson(Map<String, dynamic> j)
+    : id = asInt(j['retailerId']),
+      name = j['shopName'] as String,
+      address = j['address'] as String,
+      mobile = j['mobile'] as String,
+      latitude = asDouble(j['latitude']),
+      longitude = asDouble(j['longitude']),
+      distanceKm = asDouble(j['distanceKm']),
+      expectedDelivery = j['expectedDelivery'] as String,
+      deliveryCharge = asDouble(j['deliveryCharge']),
+      freeDeliveryAbove = asDouble(j['freeDeliveryAbove']),
+      minOrderValue = asDouble(j['minOrderValue']),
+      openingTime = j['openingTime'] as String,
+      closingTime = j['closingTime'] as String,
+      open = asBool(j['open']),
+      inStock = asBool(j['inStock']),
+      rating = asDoubleOrNull(j['rating']);
+
+  final int id;
+  final String name;
+  final String address;
+  final String mobile;
+  final double latitude;
+  final double longitude;
+  final double distanceKm;
+  final String expectedDelivery;
+  final double deliveryCharge;
+
+  /// 0 means that delivery is never free.
+  final double freeDeliveryAbove;
+  final double minOrderValue;
+  final String openingTime;
+  final String closingTime;
+  final bool open;
+  final bool inStock;
+
+  /// Null before the first rating.
+  final double? rating;
+
+  /// Google Maps route from the phone's own location to the shop. Needs no API key.
+  Uri get routeUrl => Uri.https('www.google.com', '/maps/dir/', {'api': '1', 'destination': '$latitude,$longitude'});
 }
 
 /// Answer of GET /customer/availability: the shop that would serve this address and its live stock.

@@ -182,7 +182,7 @@ Base path `/api/v1`, JSON, `Authorization: Bearer <token>`.
 |---|---|
 | Auth | `POST /auth/otp/send`, `/auth/otp/verify`, `/auth/login`, `/auth/refresh`, `/auth/logout` |
 | Everyone | `POST /me/devices`, `GET /me/notifications`, `POST /me/notifications/read`, `GET /public/products` |
-| Customer | `/customer/profile`, `/customer/addresses`, `GET /customer/availability`, `POST /customer/orders` (header `Idempotency-Key`), `GET /customer/orders[/id]`, `POST /customer/orders/{id}/cancel`, `POST /customer/orders/{id}/payments`, `POST /customer/payments/verify` |
+| Customer | `/customer/profile`, `/customer/addresses`, `GET /customer/availability`, `GET /customer/shops`, `POST /customer/orders` (header `Idempotency-Key`), `GET /customer/orders[/id]`, `POST /customer/orders/{id}/cancel`, `POST /customer/orders/{id}/payments`, `POST /customer/payments/verify` |
 | Retailer | `GET /retailer/me`, `/retailer/inventory`, `POST /retailer/inventory/wastage`, `/retailer/dispatches[/id]`, `POST /retailer/dispatches/{id}/receive`, `/retailer/orders[/id]`, `POST …/accept`, `POST …/status`, `POST …/cannot-fulfil`, `POST …/cod-collection`, `GET /retailer/reports/{type}` |
 | Owner | `/admin/products`, `/admin/batches`, `/admin/inventory/{farm,retailers,block,unblock,write-off,adjust}`, `/admin/stock-transactions`, `/admin/retailers[/id/users]`, `/admin/dispatches[/id/dispatch,cancel,resolve]`, `/admin/orders[/id/reassign,cancel,eligible-retailers]`, `/admin/payments[/id/refund]`, `/admin/dashboard`, `/admin/reports/{sales,cod,dispatch,wastage,demand,delivery-performance,batch-trace}?format=csv`, `/admin/settings`, `/admin/customers` |
 | Admin | everything of the owner, and `/admin/accounts[/id/enable,disable,password]`, `/admin/system`, `/admin/audit-logs` |

@@ -23,11 +23,11 @@ public class AssignmentService {
         this.zone = ZoneId.of(zone);
     }
 
-    public record Candidate(long id, String shopName, String contactMobile, BigDecimal latitude, BigDecimal longitude,
+    public record Candidate(long id, String shopName, String contactMobile, String address, BigDecimal latitude, BigDecimal longitude,
                             BigDecimal serviceRadiusKm, LocalTime openingTime, LocalTime closingTime, boolean autoAccept,
                             double distanceKm) {}
 
-    record Row(long id, String shopName, String contactMobile, BigDecimal latitude, BigDecimal longitude,
+    record Row(long id, String shopName, String contactMobile, String address, BigDecimal latitude, BigDecimal longitude,
                BigDecimal serviceRadiusKm, LocalTime openingTime, LocalTime closingTime, boolean autoAccept) {}
 
     /** Active retailers whose delivery circle covers the point; open ones only when {@code openOnly}. All are closed after the app plan ends. */
@@ -35,11 +35,11 @@ public class AssignmentService {
         if (openOnly && validity.ended()) return List.of();
         LocalTime now = LocalTime.now(zone);
         return db.sql("""
-                SELECT r.id, r.shop_name, r.contact_mobile, r.latitude, r.longitude, r.service_radius_km,
+                SELECT r.id, r.shop_name, r.contact_mobile, r.address, r.latitude, r.longitude, r.service_radius_km,
                        r.opening_time, r.closing_time, r.auto_accept
                 FROM retailers r
                 WHERE r.status = 'ACTIVE'""").query(Row.class).list().stream()
-                .map(r -> new Candidate(r.id(), r.shopName(), r.contactMobile(), r.latitude(), r.longitude(), r.serviceRadiusKm(),
+                .map(r -> new Candidate(r.id(), r.shopName(), r.contactMobile(), r.address(), r.latitude(), r.longitude(), r.serviceRadiusKm(),
                         r.openingTime(), r.closingTime(), r.autoAccept(),
                         Geo.km(lat, lng, r.latitude().doubleValue(), r.longitude().doubleValue())))
                 .filter(c -> c.distanceKm() <= c.serviceRadiusKm().doubleValue())

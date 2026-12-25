@@ -49,4 +49,12 @@ void main() {
     expect(_bill({'PACK_12': 2, 'PIECE': 1}, eggs: 25).stockOk, isTrue);
     expect(_bill({'PACK_12': 2, 'PIECE': 2}, eggs: 25).stockOk, isFalse);
   });
+
+  test('what the shop does not have is not part of the bill', () {
+    final bill = _bill({'PACK_6': 2}, eggs: 0);
+    expect(bill.lines, isEmpty);
+    expect(bill.missing, hasLength(1));
+    expect(bill.itemsTotal, 0);
+    expect(bill.belowMinimum, isTrue);
+  });
 }

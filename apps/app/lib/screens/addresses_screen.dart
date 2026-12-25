@@ -88,8 +88,9 @@ class AddressesScreen extends StatelessWidget {
 
 /// Add or edit an address. Its map location decides the nearest shop.
 class AddressFormScreen extends StatefulWidget {
-  const AddressFormScreen({super.key, this.address});
+  const AddressFormScreen({super.key, this.address, this.useGps = false});
   final Address? address;
+  final bool useGps;
 
   @override
   State<AddressFormScreen> createState() => _AddressFormScreenState();
@@ -168,7 +169,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          LocationField(controller: _location),
+          LocationField(controller: _location, useGps: widget.useGps),
           Field(_village, 'addr.city', required: true, maxLength: 60),
           Field(_landmark, 'addr.landmark', required: true, maxLength: 100),
           ExpansionTile(

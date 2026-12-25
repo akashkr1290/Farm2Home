@@ -5,11 +5,13 @@ import '../customer_state.dart';
 import '../location/location_field.dart';
 import 'account_screen.dart';
 import 'active_orders.dart';
+import 'address_sheet.dart';
 import 'addresses_screen.dart';
 import 'checkout_screen.dart';
 import 'egg_boxes.dart';
+import 'shops_screen.dart';
 
-/// Eggs available from the nearest eligible shop for the chosen address (FR-023..FR-025).
+/// Eggs of the nearest shop, or of the one the customer chose, for the chosen address (FR-023..FR-025).
 class ShopScreen extends StatefulWidget {
   const ShopScreen({super.key, required this.onShowOrders});
   final VoidCallback onShowOrders;
@@ -21,7 +23,7 @@ class ShopScreen extends StatefulWidget {
 class ShopScreenState extends State<ShopScreen> {
   final _view = GlobalKey<AsyncViewState<Availability>>();
   final _orders = GlobalKey<ActiveOrdersState>();
-  int? _loadedFor;
+  (int?, int?)? _loadedFor;
 
   /// Latest stock and order status.
   void reload() {
@@ -32,21 +34,18 @@ class ShopScreenState extends State<ShopScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final id = CustomerScope.of(context).selected?.id;
-    if (id != _loadedFor) {
-      _loadedFor = id;
+    final st = CustomerScope.of(context), now = (st.selected?.id, st.shopId);
+    if (now != _loadedFor) {
+      _loadedFor = now;
       _view.currentState?.reload();
     }
   }
 
-  Future<Fetched<Availability>> _load() {
-    final a = CustomerScope.read(context).selected!;
-    return context.api.getCached(
-      '/customer/availability',
-      (j) => Availability.fromJson(j as Map<String, dynamic>),
-      query: {'addressId': a.id},
-    );
-  }
+  Future<Fetched<Availability>> _load() => context.api.getCached(
+    '/customer/availability',
+    (j) => Availability.fromJson(j as Map<String, dynamic>),
+    query: CustomerScope.read(context).stockQuery,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +56,20 @@ class ShopScreenState extends State<ShopScreen> {
       appBar: SoftHeader(
         icon: Icons.egg_alt_outlined,
         title: name.isEmpty ? context.tr('home.helloNoName') : context.tr('home.hello', {'name': name}),
-        subtitle: context.tr('login.tagline'),
+        subtitle: a?.shortName ?? context.tr('login.tagline'),
         actions: [
-          NotificationBell(
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerNotifications())),
+          _RoundGlass(
+            IconButton(
+              tooltip: context.tr('addr.choose'),
+              icon: Icon(Icons.location_on_outlined, color: SoftColors.goldDark),
+              onPressed: () => showAddressSheet(context),
+            ),
+          ),
+          const SizedBox(width: 8),
+          _RoundGlass(
+            NotificationBell(
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CustomerNotifications())),
+            ),
           ),
         ],
       ),
@@ -74,12 +83,7 @@ class ShopScreenState extends State<ShopScreen> {
                 : AsyncView<Availability>(
                     key: _view,
                     load: _load,
-                    builder: (context, av) => Column(
-                      children: [
-                        _AddressBar(a),
-                        Expanded(child: av.serviceable ? _Products(av) : _NotServiceable(av)),
-                      ],
-                    ),
+                    builder: (context, av) => av.serviceable ? _Products(av) : _NotServiceable(av),
                   ),
           ),
           // the menu, the order status and the cart float above the eggs; the cart moves up when there is a status
@@ -105,33 +109,18 @@ class ShopScreenState extends State<ShopScreen> {
   }
 }
 
-/// Chosen delivery address; tap to change it.
-class _AddressBar extends StatelessWidget {
-  const _AddressBar(this.a);
-  final Address a;
+/// Round glass behind a button of the header. The button lies above it, so that its badge is not cut off.
+class _RoundGlass extends StatelessWidget {
+  const _RoundGlass(this.button);
+  final Widget button;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-    child: Semantics(
-      button: true,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddressesScreen(pickMode: true))),
-        child: InputDecorator(
-          decoration: InputDecoration(
-            labelText: context.tr('addr.deliverTo'),
-            prefixIcon: Icon(Icons.location_on_outlined, color: SoftColors.goldDark),
-            suffixIcon: const Icon(Icons.expand_more),
-          ),
-          child: Text(
-            a.label?.isNotEmpty == true ? '${a.label} · ${a.city}' : a.oneLine,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.center,
+    children: [
+      const Glass(radius: 22, blur: false, child: SizedBox.square(dimension: 44)),
+      button,
+    ],
   );
 }
 
@@ -209,7 +198,8 @@ class _Products extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 140),
       children: [
-        ShopHeader(av),
+        OtherShopNote(av),
+        ShopStrip(av),
         if (sections.isEmpty) EmptyView(text: context.tr('shop.noStock')),
         ...sections,
       ],
@@ -263,47 +253,6 @@ List<Widget> _freshness(BuildContext context, DateTime? collected, DateTime best
 
 /// "08:00 PM – 10:00 PM" for a charge that applies only now.
 String chargeTime(Availability av) => '${clockText(av.chargeFrom!)} – ${clockText(av.chargeUntil!)}';
-
-/// Which shop will deliver, how far, how soon, and delivery charges.
-class ShopHeader extends StatelessWidget {
-  const ShopHeader(this.av, {super.key});
-  final Availability av;
-
-  @override
-  Widget build(BuildContext context) {
-    final lines = <String>[
-      if (av.distanceKm != null) context.tr('shop.distance', {'km': av.distanceKm!.toStringAsFixed(1)}),
-      if (av.expectedDelivery != null) context.tr('shop.eta', {'eta': av.expectedDelivery}),
-      if ((av.minOrderValue ?? 0) > 0) context.tr('shop.minOrder', {'amt': money(av.minOrderValue!)}),
-      if ((av.deliveryCharge ?? 0) > 0)
-        (av.freeDeliveryAbove ?? 0) > 0
-            ? context.tr('shop.chargeFree', {'amt': money(av.deliveryCharge!), 'free': money(av.freeDeliveryAbove!)})
-            : context.tr('shop.charge', {'amt': money(av.deliveryCharge!)})
-      else
-        context.tr('shop.freeDelivery'),
-    ];
-    return GlowCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.storefront, size: 28),
-              const SizedBox(width: 10),
-              Expanded(child: Text(av.shopName ?? '', style: Theme.of(context).textTheme.titleLarge)),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Wrap(spacing: 8, runSpacing: 8, children: [for (final l in lines) SoftPill(l)]),
-          if (av.chargeFrom != null) ...[
-            const SizedBox(height: 8),
-            Text(context.tr('shop.chargeTime', {'time': chargeTime(av)}), style: const TextStyle(fontSize: 13)),
-          ],
-        ],
-      ),
-    );
-  }
-}
 
 /// - 2 + buttons, limited by the eggs left after everything of this variety in the cart.
 class QtyStepper extends StatelessWidget {

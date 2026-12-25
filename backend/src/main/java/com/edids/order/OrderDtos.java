@@ -19,11 +19,12 @@ public final class OrderDtos {
                           @Pattern(regexp = CatalogService.UNITS) String saleUnit,
                           @NotNull @Positive @Max(500) Integer unitCount) {}
 
-    /** {@code expectedDeliveryCharge} is what the customer saw; the order is refused if it has changed since. */
+    /** {@code expectedDeliveryCharge} is what the customer saw; the order is refused if it has changed since.
+     * {@code retailerId} is the shop the customer chose; without it the nearest shop with enough stock gets the order. */
     public record PlaceReq(@NotNull Long addressId,
                            @NotBlank @Pattern(regexp = "COD|ONLINE") String paymentMethod,
                            @NotEmpty @Size(max = 50) List<@Valid ItemReq> items,
-                           BigDecimal expectedDeliveryCharge) {}
+                           BigDecimal expectedDeliveryCharge, Long retailerId) {}
 
     public record StatusReq(@NotBlank @Pattern(regexp = "PREPARING|OUT_FOR_DELIVERY|DELIVERED|DELIVERY_FAILED") String status,
                             @Pattern(regexp = "CUSTOMER_UNAVAILABLE|WRONG_ADDRESS|REFUSED|DAMAGED|OTHER") String failureReason,
@@ -74,6 +75,11 @@ public final class OrderDtos {
     public record ProductAvailability(long productId, String name, String nameHi, String saleUnit, int unitSize, BigDecimal price,
                                       String imageUrl, int availableUnits, LocalDate collectionDate, LocalDate bestBeforeDate,
                                       int availableEggs, List<CatalogService.ProductSize> sizes, BaseUnit baseUnit) {}
+
+    /** A shop that delivers to the customer's address; {@code rating} is null before the first rating. */
+    public record Shop(long retailerId, String shopName, String address, String mobile, BigDecimal latitude, BigDecimal longitude,
+                       double distanceKm, String expectedDelivery, BigDecimal deliveryCharge, BigDecimal freeDeliveryAbove, BigDecimal minOrderValue,
+                       LocalTime openingTime, LocalTime closingTime, boolean open, boolean inStock, Double rating) {}
 
     public record Availability(boolean serviceable, Long retailerId, String shopName, Double distanceKm, String expectedDelivery,
                                BigDecimal minOrderValue, BigDecimal deliveryCharge, BigDecimal freeDeliveryAbove,

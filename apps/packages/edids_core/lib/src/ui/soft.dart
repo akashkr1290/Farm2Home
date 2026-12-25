@@ -229,9 +229,10 @@ class SoftIcon extends StatelessWidget {
 
 /// Card with golden light in the corners, for the most important thing on a screen.
 class GlowCard extends StatelessWidget {
-  const GlowCard({super.key, required this.child, this.margin});
+  const GlowCard({super.key, required this.child, this.margin, this.padding = const EdgeInsets.all(20)});
   final Widget child;
   final EdgeInsetsGeometry? margin;
+  final EdgeInsetsGeometry padding;
 
   @override
   Widget build(BuildContext context) => Card(
@@ -259,7 +260,7 @@ class GlowCard extends StatelessWidget {
           ),
           child: SizedBox(
             width: double.infinity,
-            child: Padding(padding: const EdgeInsets.all(20), child: child),
+            child: Padding(padding: padding, child: child),
           ),
         ),
       ),

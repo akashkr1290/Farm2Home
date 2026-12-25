@@ -33,14 +33,22 @@ public class OrderControllers {
         public OrderDtos.Availability availability(@RequestParam(required = false) Long addressId,
                                                    @RequestParam(required = false) Double lat,
                                                    @RequestParam(required = false) Double lng,
-                                                   @RequestParam(required = false) String pincode) {
+                                                   @RequestParam(required = false) String pincode,
+                                                   @RequestParam(required = false) Long retailerId) {
             if (addressId != null) {
                 var a = orders.address(AuthUser.current().id(), addressId);
-                return orders.availability(a.latitude().doubleValue(), a.longitude().doubleValue());
+                return orders.availability(a.latitude().doubleValue(), a.longitude().doubleValue(), retailerId);
             }
             if (lat == null || lng == null)
                 throw ApiException.badRequest("Give addressId, or lat and lng");
-            return orders.availability(lat, lng);
+            return orders.availability(lat, lng, retailerId);
+        }
+
+        /** Shops that deliver to the address, nearest first. */
+        @GetMapping("/shops")
+        public List<OrderDtos.Shop> shops(@RequestParam long addressId) {
+            var a = orders.address(AuthUser.current().id(), addressId);
+            return orders.shops(a.latitude().doubleValue(), a.longitude().doubleValue());
         }
 
         @PostMapping("/orders")

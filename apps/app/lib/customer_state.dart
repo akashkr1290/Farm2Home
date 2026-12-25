@@ -8,11 +8,15 @@ class CustomerState extends ChangeNotifier {
   final ApiClient api;
   List<Address> addresses = [];
   Address? selected;
+
+  /// The shop the customer chose instead of the nearest one; null for the nearest.
+  int? shopId;
   DateTime? offlineSince;
 
   void reset() {
     addresses = [];
     selected = null;
+    shopId = null;
     cart.clear();
     notifyListeners();
   }
@@ -28,10 +32,22 @@ class CustomerState extends ChangeNotifier {
 
   void select(Address a) {
     // a different address can mean a different shop, so the cart starts again
-    if (selected?.id != a.id) cart.clear();
+    if (selected?.id != a.id) {
+      cart.clear();
+      shopId = null;
+    }
     selected = a;
     notifyListeners();
   }
+
+  /// The cart stays; what the new shop does not have is left out of the bill.
+  void chooseShop(int? id) {
+    shopId = id;
+    notifyListeners();
+  }
+
+  /// Which stock to ask the server for.
+  Map<String, Object> get stockQuery => {'addressId': selected!.id!, 'retailerId': ?shopId};
 
   // ---------------------------------------------------------------- cart
 
@@ -78,7 +94,10 @@ class CustomerState extends ChangeNotifier {
 
   Future<void> remove(Address a) async {
     await api.delete('/customer/addresses/${a.id}');
-    if (selected?.id == a.id) selected = null;
+    if (selected?.id == a.id) {
+      selected = null;
+      shopId = null;
+    }
     await loadAddresses();
   }
 }
@@ -106,8 +125,19 @@ class CartLine {
 
 /// Bill for the cart, using the shop's delivery rules from availability.
 class Bill {
-  Bill(this.lines, this.av);
+  Bill(List<CartLine> cart, this.av)
+    : lines = [
+        for (final l in cart)
+          if (l.product.availableEggs > 0) l,
+      ],
+      missing = [
+        for (final l in cart)
+          if (l.product.availableEggs <= 0) l,
+      ];
   final List<CartLine> lines;
+
+  /// Not in this shop at all, so not part of the order.
+  final List<CartLine> missing;
   final Availability av;
 
   double get itemsTotal => lines.fold(0.0, (s, l) => s + l.total);

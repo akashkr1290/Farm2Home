@@ -74,7 +74,21 @@ public class OrderService {
     }
 
     // ------------------------------------------------------------------ availability
-    public OrderDtos.Availability availability(double lat, double lng) {
+    public List<OrderDtos.Shop> shops(double lat, double lng) {
+        BigDecimal min = settings.money("min_order_value", "50");
+        DeliveryChargeService.Now d = charges.now();
+        Set<Long> open = new HashSet<>();
+        assign.eligible(lat, lng, true).forEach(c -> open.add(c.id()));
+        Map<Long, Double> ratings = new HashMap<>();
+        db.sql("SELECT retailer_id, ROUND(AVG(rating), 1) FROM customer_feedback GROUP BY retailer_id").query(rs -> { ratings.put(rs.getLong(1), rs.getDouble(2)); });
+        return assign.eligible(lat, lng, false).stream().map(c -> new OrderDtos.Shop(c.id(), c.shopName(), c.address(), c.contactMobile(),
+                c.latitude(), c.longitude(), round(c.distanceKm()), times.totalMinutes(c.distanceKm()) + " min", d.forDistance(c.distanceKm()), d.freeAbove(), min,
+                c.openingTime(), c.closingTime(), open.contains(c.id()),
+                inv.availableByProduct(c.id()).values().stream().anyMatch(v -> v > 0), ratings.get(c.id()))).toList();
+    }
+
+    /** Stock of the shop the customer chose, or of the nearest one when none is chosen or the chosen one cannot deliver now. */
+    public OrderDtos.Availability availability(double lat, double lng, Long retailerId) {
         BigDecimal min = settings.money("min_order_value", "50");
         DeliveryChargeService.Now d = charges.now();
         var all = assign.eligible(lat, lng, false);
@@ -86,10 +100,12 @@ public class OrderService {
             return new OrderDtos.Availability(false, null, null, null, null, min, d.firstKm(), d.freeAbove(), d.from(), d.until(), List.of(), "SHOP_CLOSED");
         }
         // show the nearest open shop that has any stock; fall back to the nearest one
-        AssignmentService.Candidate pick = open.getFirst();
+        AssignmentService.Candidate pick = open.stream().filter(c -> retailerId != null && c.id() == retailerId).findFirst().orElse(null);
         for (var c : open) {
-            if (inv.availableByProduct(c.id()).values().stream().anyMatch(v -> v > 0)) { pick = c; break; }
+            if (pick != null) break;
+            if (inv.availableByProduct(c.id()).values().stream().anyMatch(v -> v > 0)) pick = c;
         }
+        if (pick == null) pick = open.getFirst();
         final long rid = pick.id();
         Map<Long, Integer> avail = inv.availableByProduct(rid);
         var sizes = catalog.sizes(null);
@@ -114,7 +130,7 @@ public class OrderService {
 
     // ------------------------------------------------------------------ placement
     /**
-     * Places an order in one transaction: tries eligible open retailers nearest first, locks the shop's stock rows,
+     * Places an order in one transaction: tries the chosen shop, or eligible open retailers nearest first, locks the shop's stock rows,
      * and confirms only if every line can be reserved. Never waits for payment (BR-25).
      */
     @Transactional
@@ -145,6 +161,10 @@ public class OrderService {
             throw any ? ApiException.unprocessable("SHOP_CLOSED", "Shops near you are closed right now")
                       : ApiException.unprocessable("NOT_SERVICEABLE", "We do not deliver to this address yet");
         }
+        if (req.retailerId() != null) {
+            candidates = candidates.stream().filter(c -> c.id() == req.retailerId()).toList();
+            if (candidates.isEmpty()) throw ApiException.unprocessable("SHOP_CLOSED", "This shop cannot deliver to you right now. Please choose another shop.");
+        }
         AssignmentService.Candidate chosen = null;
         for (var c : candidates) {
             if (inv.lockAndCheck(c.id(), eggs)) { chosen = c; break; }
@@ -159,7 +179,7 @@ public class OrderService {
                     details.add(Map.of("productId", p.id(), "saleUnit", p.saleUnit(), "requested", e.getValue(),
                             "available", free / p.unitSize(), "availableEggs", free));
             }
-            throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_STOCK", "Not enough stock near you for this order", details);
+            throw new ApiException(HttpStatus.CONFLICT, "INSUFFICIENT_STOCK", req.retailerId() != null ? "This shop does not have enough stock" : "Not enough stock near you for this order", details);
         }
 
         BigDecimal charge = charges.now().forOrder(itemsTotal, chosen.distanceKm());
